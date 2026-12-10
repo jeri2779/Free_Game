@@ -3,13 +3,13 @@ using UnityEngine;
 namespace Player
 {
     // 땅 마찰·땅 가속·공중 가속으로 소스 엔진식 걷기 속도를 계산하는 계산 클래스
-    public class WalkCalc
+    public class MoveCalculator
     {
         private readonly GroundSettings groundSettings;
         private readonly AirSettings airSettings;
 
         // 땅·공중 이동 설정을 받아 둔다
-        public WalkCalc(GroundSettings groundSettings, AirSettings airSettings)
+        public MoveCalculator(GroundSettings groundSettings, AirSettings airSettings)
         {
             this.groundSettings = groundSettings;
             this.airSettings = airSettings;

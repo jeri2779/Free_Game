@@ -9,7 +9,7 @@ namespace Player
         [SerializeField] private float crouchHeight = 1f;
         [SerializeField] private float crouchSpeed = 2.5f;
 
-        // 앉았을 때 몸 높이(미터)를 돌려준다
+        // 앉았을 때 캐릭터 높이(미터)를 돌려준다
         public float CrouchHeight => crouchHeight;
 
         // 앉아서 걷는 속도(초당 미터)를 돌려준다

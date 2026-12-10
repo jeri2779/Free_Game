@@ -6,7 +6,7 @@ namespace Player
         // 지금 앉아 있는지 돌려준다
         public bool IsCrouched { get; private set; }
 
-        // 이번 박자의 앉음 여부를 보관한다
+        // 이번 FixedUpdate의 앉음 여부를 보관한다
         public void StoreCrouched(bool isCrouched)
         {
             IsCrouched = isCrouched;

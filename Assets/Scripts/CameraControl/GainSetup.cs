@@ -5,7 +5,7 @@ namespace CameraControl
 {
     // 시작할 때 감도 읽기 → Gain 계산 → Gain 적용 순서대로 담당들을 부르는 진행 컴포넌트
     [RequireComponent(typeof(CinemachineInputAxisController))]
-    public class GainSequencer : MonoBehaviour
+    public class GainSetup : MonoBehaviour
     {
         [SerializeField] private LookSettings lookSettings;
         // 이 카메라의 Cinemachine 좌우 축 입력 이름 (궤도 카메라 "Look Orbit X", Pan Tilt 카메라 "Look X (Pan)")
@@ -17,10 +17,10 @@ namespace CameraControl
         private void Start()
         {
             var gainCalc = new GainCalc();
-            var gainApplier = new GainApplier(GetComponent<CinemachineInputAxisController>(), yawAxisName, pitchAxisName);
+            var inputGain = new InputGain(GetComponent<CinemachineInputAxisController>(), yawAxisName, pitchAxisName);
             float lookSensitivity = lookSettings.LookSensitivity;
-            gainApplier.ApplyYawGain(gainCalc.GetYawGain(lookSensitivity));
-            gainApplier.ApplyPitchGain(gainCalc.GetPitchGain(lookSensitivity));
+            inputGain.ApplyYawGain(gainCalc.GetYawGain(lookSensitivity));
+            inputGain.ApplyPitchGain(gainCalc.GetPitchGain(lookSensitivity));
         }
     }
 }

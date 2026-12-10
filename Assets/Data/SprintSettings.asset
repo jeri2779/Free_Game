@@ -14,4 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Player.SprintSettings
   speedScale: 2
   reachTime: 1
-  cameraScale: 1.5
+  cameraScale: 1.2
+  cameraTime: 1

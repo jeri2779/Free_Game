@@ -12,7 +12,7 @@ namespace Player
         }
 
         // 땅에 있고 버퍼 시간 안에 점프 키를 눌렀으면 점프 시작으로 판단한다
-        public bool CheckJumpStart(bool isGrounded, double jumpPressTime, double currentTime)
+        public bool CanStartJump(bool isGrounded, double jumpPressTime, double currentTime)
         {
             return isGrounded && currentTime - jumpPressTime <= jumpSettings.JumpBufferTime;
         }

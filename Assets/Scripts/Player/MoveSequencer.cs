@@ -1,4 +1,3 @@
-using System;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Animations;
@@ -6,7 +5,7 @@ using UnityEngine.Serialization;
 
 namespace Player
 {
-    // 입력 알림과 박자 신호가 올 때마다 한 턴씩 읽기 → 계산 → 적용 → 보관 순서로 이동 담당들을 부르는 진행 컴포넌트
+    // 씬 참조를 준비하고 고정 간격의 이동 계산을 수행합니다.
     [RequireComponent(typeof(CharacterController))]
     public class MoveSequencer : MonoBehaviour
     {
@@ -32,18 +31,15 @@ namespace Player
         [SerializeField] private Transform eyeTransform;
 
         private TimeReader timeReader;
-        private LoopReader loopReader;
         private BodyReader bodyReader;
         private ViewReader viewReader;
         private TargetReader targetReader;
-        private RoomReader roomReader;
-        private GroundReader groundReader;
         private DirectionCalc directionCalc;
         private JumpBufferCalc jumpBufferCalc;
-        private WalkCalc walkCalc;
-        private FallCalc fallCalc;
-        private DeltaCalc deltaCalc;
-        private BeatCalc beatCalc;
+        private MoveCalculator moveCalculator;
+        private JumpFallCalc jumpFallCalc;
+        private MoveDeltaCalc moveDeltaCalc;
+        private TickCalc tickCalc;
         private CrouchCalc crouchCalc;
         private SpeedCalc speedCalc;
         private SizeCalc sizeCalc;
@@ -52,249 +48,238 @@ namespace Player
         private AnimCalc animCalc;
         private SnapCalc snapCalc;
         private ViewCalc viewCalc;
-        private LoopCalc loopCalc;
-        private BlendCalc blendCalc;
-        private MoveApplier moveApplier;
-        private BeatApplier beatApplier;
-        private SizeApplier sizeApplier;
-        private CameraApplier cameraApplier;
-        private TurnApplier turnApplier;
-        private AnimApplier animApplier;
-        private ViewApplier viewApplier;
-        private SmoothApplier smoothApplier;
+        private BodyMovement bodyMovement;
+        private CameraMotion cameraMotion;
+        private BodyRotation bodyRotation;
+        private MotionAnimator motionAnimator;
+        private BodySize bodySize;
+        private StandRoomReader standRoomReader;
+        private GroundReader groundReader;
+        private ViewController viewController;
+        private ModelView modelView;
         private VelocityState velocityState;
-        private MoveState moveState;
+        private MoveInputState moveInputState;
         private JumpBuffer jumpBuffer;
-        private KeyState keyState;
+        private InputState inputState;
         private CrouchState crouchState;
-        private CameraState cameraState;
-        private AirState airState;
+        private DistanceState distanceState;
+        private GroundState groundState;
         private ViewState viewState;
-        private EyeTrack eyeTrack;
-        private Action keepAction;
-        private Action stopAction;
-        private Func<Vector3, Vector3, bool> readRoomAction;
-        private Func<Vector3, Vector3, bool> skipRoomAction;
-        private Action<float, Vector3, Vector3, Vector3> applySizeAction;
-        private Action<float, Vector3, Vector3, Vector3> keepSizeAction;
-        private Action farViewAction;
-        private Action nearViewAction;
-        private Action keepViewAction;
-        private Func<Vector3, RaycastHit> readSweepAction;
-        private Func<Vector3, RaycastHit> readLineAction;
-        private Func<Vector3, RaycastHit> skipHitAction;
-        private Action<Vector3> applyMoveAction;
-        private Action<Vector3> keepMoveAction;
-        private Action<Vector3> applyEyeAction;
-        private Action<Vector3> keepEyeAction;
-        private Action<float> applyYawAction;
-        private Action<float> keepYawAction;
-        private Action<Vector3, Quaternion> showFirstAction;
-        private Action<Vector3, Quaternion> showThirdAction;
-        private Action<Vector3> tickTrackAction;
-        private Action<Vector3> stopTrackAction;
-        private Action<Vector3> holdEyeAction;
-        private Action<Vector3> finishEyeAction;
+        private Vector3 modelScale;
+        private Vector3 bodyOffset;
 
-        // 읽기·계산·적용·보관 담당들을 준비하고, 카메라 거리 배율 설정을 넣고 평소 거리로 맞추고, 그림 속 이벤트를 끄고, 3인칭 시점으로 시작하고, 카메라 따라가기 대상을 지금 기준점에 맞춘다
+        public MoveController MoveController { get; private set; }
+        public bool ShouldRunMove { get; private set; }
+        public bool IsFirstView => viewState.IsFirstView;
+
         private void Awake()
         {
             var characterController = GetComponent<CharacterController>();
+            var firstPan = firstCamera.GetComponent<CinemachinePanTilt>();
             timeReader = new TimeReader();
-            loopReader = new LoopReader();
             bodyReader = new BodyReader(characterController, bodyTransform);
             float bodyRadius = bodyReader.ReadRadius();
             float bodyHeight = bodyReader.ReadHeight();
             Vector3 bodyCenter = bodyReader.ReadCenter();
-            viewReader = new ViewReader(cameraTransform);
+            modelScale = bodyReader.ReadBodyScale();
+            bodyOffset = bodyTransform.localPosition;
+            float stepOffset = bodyReader.ReadStepOffset();
+            float skinWidth = bodyReader.ReadSkinWidth();
+            float slopeLimit = bodyReader.ReadSlopeLimit();
+            viewReader = new ViewReader(cameraTransform, cameraOrbit, firstPan);
             targetReader = new TargetReader(eyeTransform);
             directionCalc = new DirectionCalc();
             jumpBufferCalc = new JumpBufferCalc(jumpSettings);
-            walkCalc = new WalkCalc(groundSettings, airSettings);
-            fallCalc = new FallCalc(jumpSettings, gravitySettings);
-            deltaCalc = new DeltaCalc();
-            beatCalc = new BeatCalc();
+            moveCalculator = new MoveCalculator(groundSettings, airSettings);
+            jumpFallCalc = new JumpFallCalc(jumpSettings, gravitySettings);
+            moveDeltaCalc = new MoveDeltaCalc();
+            tickCalc = new TickCalc();
             crouchCalc = new CrouchCalc();
             speedCalc = new SpeedCalc(groundSettings, crouchSettings, sprintSettings);
-            sizeCalc = new SizeCalc(bodyHeight, bodyCenter, bodyRadius, bodyReader.ReadBodyScale(), crouchSettings);
+            sizeCalc = new SizeCalc(bodyHeight, bodyCenter, bodyRadius, modelScale, crouchSettings);
             cameraCalc = new CameraCalc(eyeTransform.localPosition);
             turnCalc = new TurnCalc(turnSettings);
             animCalc = new AnimCalc(animSettings);
-            snapCalc = new SnapCalc(bodyRadius, bodyReader.ReadStepOffset(), bodyReader.ReadSkinWidth(), bodyReader.ReadSlopeLimit());
+            snapCalc = new SnapCalc(bodyRadius, stepOffset, skinWidth, slopeLimit);
             viewCalc = new ViewCalc();
-            loopCalc = new LoopCalc(HandleBeat, HandleFrame);
-            blendCalc = new BlendCalc();
-            roomReader = new RoomReader(bodyRadius, solidSettings.SolidLayers);
-            groundReader = new GroundReader(bodyRadius, solidSettings.SolidLayers, snapCalc.GetProbeRange(), snapCalc.GetLineRange());
-            moveApplier = new MoveApplier(characterController);
-            beatApplier = new BeatApplier(loopReader, loopCalc);
-            sizeApplier = new SizeApplier(characterController, bodyTransform);
-            cameraApplier = new CameraApplier(cameraOrbit, eyeTransform, sprintSettings.CameraScale);
-            turnApplier = new TurnApplier(transform);
-            animApplier = new AnimApplier(bodyAnimator);
-            viewApplier = new ViewApplier(firstCamera, thirdCamera, bodyRenderer, bodyFollow, bodyTransform);
-            smoothApplier = new SmoothApplier(smoothTarget);
+            standRoomReader = new StandRoomReader(bodyRadius, solidSettings.SolidLayers);
+            float sphereDistance = snapCalc.GetProbeRange();
+            float rayDistance = snapCalc.GetLineRange();
+            groundReader = new GroundReader(bodyRadius, solidSettings.SolidLayers, sphereDistance, rayDistance);
+            bodyMovement = new BodyMovement(characterController);
+            bodySize = new BodySize(characterController);
+            cameraMotion = new CameraMotion(cameraOrbit, eyeTransform, sprintSettings.CameraScale);
+            bodyRotation = new BodyRotation(transform);
+            motionAnimator = new MotionAnimator(bodyAnimator);
+            viewController = new ViewController(firstCamera, thirdCamera, cameraOrbit, firstPan);
+            modelView = new ModelView(bodyRenderer, bodyFollow, bodyTransform);
             velocityState = new VelocityState();
-            moveState = new MoveState();
+            moveInputState = new MoveInputState();
             jumpBuffer = new JumpBuffer();
-            keyState = new KeyState();
+            inputState = new InputState();
             crouchState = new CrouchState();
-            cameraState = new CameraState();
-            airState = new AirState();
+            distanceState = new DistanceState();
+            groundState = new GroundState();
             viewState = new ViewState();
-            eyeTrack = new EyeTrack();
-            keepAction = beatApplier.KeepBeat;
-            stopAction = beatApplier.StopBeat;
-            readRoomAction = roomReader.ReadHasRoom;
-            skipRoomAction = roomReader.SkipRoom;
-            applySizeAction = sizeApplier.ApplySize;
-            keepSizeAction = sizeApplier.KeepSize;
-            farViewAction = cameraApplier.ShowFarView;
-            nearViewAction = cameraApplier.ShowNearView;
-            keepViewAction = cameraApplier.KeepView;
-            readSweepAction = groundReader.ReadSweepHit;
-            readLineAction = groundReader.ReadLineHit;
-            skipHitAction = groundReader.SkipGround;
-            applyMoveAction = moveApplier.ApplyMove;
-            keepMoveAction = moveApplier.KeepMove;
-            applyEyeAction = cameraApplier.ApplyEye;
-            keepEyeAction = cameraApplier.KeepEye;
-            applyYawAction = turnApplier.ApplyYaw;
-            keepYawAction = turnApplier.KeepYaw;
-            showFirstAction = viewApplier.ShowFirstView;
-            showThirdAction = viewApplier.ShowThirdView;
-            tickTrackAction = eyeTrack.StoreTickEye;
-            stopTrackAction = eyeTrack.StoreStartEye;
-            holdEyeAction = smoothApplier.KeepSmooth;
-            finishEyeAction = smoothApplier.ApplySmooth;
-            cameraApplier.ApplySetup(sprintSettings.CameraTime);
-            cameraApplier.ShowNearView();
-            animApplier.ApplySetup();
-            viewApplier.ShowStartView();
-            eyeTrack.StoreStartEye(targetReader.ReadTarget());
-            smoothApplier.ApplySmooth(eyeTrack.CurrentEye);
+            cameraMotion.ApplySetup(sprintSettings.CameraTime);
+            cameraMotion.ResetDistance();
+            motionAnimator.ApplySetup();
+            viewController.ShowStartView();
+            modelView.ApplyView(false);
+            var loopReader = new LoopReader();
+            var loopCalc = new LoopCalc(HandleTick, HandleFrame);
+            var loopController = new LoopController(loopReader, loopCalc);
+            var poseBlender = new PoseBlender(bodyTransform, smoothTarget);
+            MoveController = new MoveController(this, inputReader, loopController, poseBlender);
         }
 
-        // [시작 턴] 입력 알림을 연결하고, 공중에서 시작할 수도 있으니 박자 신호를 받기 시작한다
         private void OnEnable()
         {
-            inputReader.MoveChanged += HandleMove;
-            inputReader.JumpPressed += HandleJump;
-            inputReader.SprintChanged += HandleSprint;
-            inputReader.CrouchChanged += HandleCrouch;
-            inputReader.ViewToggled += HandleView;
-            beatApplier.StartBeat();
+            MoveController.EnableMove();
         }
 
-        // 입력 알림과 박자 신호를 떼어 낸다
         private void OnDisable()
         {
-            inputReader.MoveChanged -= HandleMove;
-            inputReader.JumpPressed -= HandleJump;
-            inputReader.SprintChanged -= HandleSprint;
-            inputReader.CrouchChanged -= HandleCrouch;
-            inputReader.ViewToggled -= HandleView;
-            beatApplier.StopBeat();
+            MoveController.DisableMove();
         }
 
-        // [이동 턴] 박자 신호를 받기 시작하고 바뀐 이동 입력을 보관한다
-        private void HandleMove(Vector2 moveInput)
+        public void StoreMove(Vector2 moveInput)
         {
-            beatApplier.StartBeat();
-            moveState.StoreMoveInput(moveInput);
+            moveInputState.StoreMoveInput(moveInput);
         }
 
-        // [점프 턴] 박자 신호를 받기 시작하고 지금 박자 시각을 점프 키 입력 시각으로 보관한다
-        private void HandleJump()
+        public void PressJump()
         {
-            beatApplier.StartBeat();
-            jumpBuffer.StorePressTime(timeReader.ReadFixedTime());
+            double pressTime = timeReader.ReadFixedTime();
+            jumpBuffer.StorePressTime(pressTime);
         }
 
-        // [질주 키 턴] 박자 신호를 받기 시작하고 질주 키 누름 여부를 보관한다
-        private void HandleSprint(bool isHeld)
+        public void StoreSprint(bool isHeld)
         {
-            beatApplier.StartBeat();
-            keyState.StoreSprintHeld(isHeld);
+            inputState.StoreSprintHeld(isHeld);
         }
 
-        // [앉기 키 턴] 박자 신호를 받기 시작하고 앉기 키 누름 여부를 보관한다
-        private void HandleCrouch(bool isHeld)
+        public void StoreCrouch(bool isHeld)
         {
-            beatApplier.StartBeat();
-            keyState.StoreCrouchHeld(isHeld);
+            inputState.StoreCrouchHeld(isHeld);
         }
 
-        // [시점 턴] 보이는 몸 각도를 몸 전체에 넘기고, 시점을 1인칭↔3인칭으로 바꾸고(3인칭은 지금 시선의 좌우·위아래를 이어받음), 몸이 새 시점 방향을 따르도록 박자 신호를 받기 시작한다
-        private void HandleView()
+        public void ChangeView()
         {
-            turnApplier.ApplyYaw(bodyReader.ReadBodyYaw());
+            float lookYaw = viewReader.ReadLookYaw(viewState.IsFirstView);
+            bodyRotation.ApplyYaw(lookYaw);
             bool isFirstView = viewCalc.GetNextView(viewState.IsFirstView);
-            Vector3 viewForward = viewReader.ReadForward();
-            viewCalc.GetViewAction(isFirstView, showFirstAction, showThirdAction)(viewCalc.GetOrbitStart(targetReader.ReadTarget(), viewForward), viewCalc.GetOrbitLook(viewForward));
+            ApplyView(isFirstView, lookYaw);
+            modelView.ApplyView(isFirstView);
             viewState.StoreFirstView(isFirstView);
-            beatApplier.StartBeat();
         }
 
-        // [박자 턴] 읽기 → 자세·속도 계산 → 이동 계산 → 크기·이동·몸 돌리기 적용 → 박자 유지·해제 → 땅 붙이기 → 카메라·애니메이션 → 보관 → 화면 보간용 기준점 기록 순서로 한 박자를 처리한다
-        private void HandleBeat()
+        public MovePose ReadPose()
         {
-            float deltaTime = timeReader.ReadDeltaTime();
-            double currentTime = timeReader.ReadFixedTime();
-            bool isGrounded = bodyReader.ReadIsGrounded();
-            Vector3 bodyPosition = bodyReader.ReadPosition();
-            float currentYaw = bodyReader.ReadYaw();
-            Vector2 moveInput = moveState.MoveInput;
-            bool wasCrouched = crouchState.IsCrouched;
-            bool isWantCrouch = crouchCalc.CheckWantCrouch(keyState.IsCrouchHeld, keyState.IsSprintHeld);
-            Vector3 standShift = sizeCalc.GetStandShift(isGrounded);
-            Func<Vector3, Vector3, bool> roomAction = crouchCalc.GetRoomAction(crouchCalc.CheckWantStand(wasCrouched, isWantCrouch), readRoomAction, skipRoomAction);
-            bool hasRoom = roomAction(sizeCalc.GetStandBottom(bodyPosition, standShift), sizeCalc.GetStandTop(bodyPosition, standShift));
-            bool isCrouched = crouchCalc.CheckCrouch(isWantCrouch, wasCrouched, hasRoom);
-            bool isSprinting = speedCalc.CheckSprint(keyState.IsSprintHeld, moveInput, isCrouched);
-            float targetSpeed = speedCalc.GetTargetSpeed(isSprinting, isCrouched, velocityState.WalkSpeed, deltaTime);
-            bool isJumpStarting = jumpBufferCalc.CheckJumpStart(isGrounded, jumpBuffer.LastPressTime, currentTime);
-            Vector3 wishDirection = directionCalc.GetWishDirection(moveInput, viewReader.ReadForward(), viewReader.ReadRight());
-            bool isGroundMove = walkCalc.CheckGroundMove(isGrounded, isJumpStarting);
-            Vector3 walkVelocity = walkCalc.GetWalkVelocity(velocityState.WalkVelocity, velocityState.WalkSpeed, wishDirection, isGroundMove, targetSpeed, deltaTime);
-            float fallVelocity = fallCalc.GetFallVelocity(velocityState.FallVelocity, isGroundMove, isJumpStarting, deltaTime);
-            bool keepBeat = beatCalc.CheckKeepBeat(moveInput, walkVelocity, isGroundMove, crouchCalc.CheckWantStand(isCrouched, isWantCrouch));
-            float bodyHeight = sizeCalc.GetHeight(isCrouched);
-            bool isPoseChanged = crouchCalc.CheckPoseChange(isCrouched, wasCrouched);
-            sizeCalc.GetSizeAction(isPoseChanged, applySizeAction, keepSizeAction)(bodyHeight, sizeCalc.GetCenter(bodyHeight), sizeCalc.GetBodyScale(bodyHeight), sizeCalc.GetPoseShift(isCrouched, standShift));
-            moveApplier.ApplyMove(deltaCalc.GetMoveDelta(walkVelocity, fallVelocity, deltaTime));
-            bool isFirstView = viewState.IsFirstView;
-            turnCalc.GetYawAction(turnCalc.CheckTurn(isFirstView, wishDirection), applyYawAction, keepYawAction)(turnCalc.GetBodyYaw(isFirstView, viewReader.ReadYaw(), turnCalc.GetNextYaw(currentYaw, turnCalc.GetTargetYaw(wishDirection), deltaTime)));
-            beatCalc.GetBeatAction(keepBeat, keepAction, stopAction)();
-            Vector3 actualWalk = walkCalc.GetActualWalk(bodyReader.ReadVelocity());
-            bool isProbing = snapCalc.CheckProbe(isGroundMove, bodyReader.ReadIsGrounded());
-            Vector3 footCenter = sizeCalc.GetFootCenter(bodyReader.ReadPosition());
-            RaycastHit sweepHit = snapCalc.GetProbeAction(isProbing, readSweepAction, skipHitAction)(footCenter);
-            bool isSweepWalkable = snapCalc.CheckWalkable(sweepHit);
-            RaycastHit lineHit = snapCalc.GetProbeAction(snapCalc.CheckLineProbe(isProbing, isSweepWalkable), readLineAction, skipHitAction)(footCenter);
-            bool isLineWalkable = snapCalc.CheckWalkable(lineHit);
-            snapCalc.GetSnapAction(snapCalc.CheckSnap(isSweepWalkable, isLineWalkable), applyMoveAction, keepMoveAction)(snapCalc.GetSnapDelta(isSweepWalkable, sweepHit, lineHit));
-            cameraCalc.GetEyeAction(isPoseChanged, applyEyeAction, keepEyeAction)(cameraCalc.GetEyePosition(sizeCalc.GetTopShift(bodyHeight)));
-            bool isFarView = cameraCalc.CheckFarView(isSprinting, actualWalk);
-            cameraCalc.GetCameraAction(isFarView, cameraState.IsFarView, farViewAction, nearViewAction, keepViewAction)();
-            float blendSpeed = animCalc.GetBlendSpeed(actualWalk);
-            double groundTime = animCalc.GetGroundTime(isGrounded, currentTime, airState.LastGroundTime);
-            animApplier.ApplyAnimation(blendSpeed, animCalc.GetMotionScale(blendSpeed), animCalc.CheckRising(fallVelocity), isGrounded, animCalc.CheckFreeFall(currentTime, groundTime));
-            velocityState.StoreVelocity(actualWalk, blendSpeed, fallVelocity);
-            jumpBuffer.StorePressTime(jumpBufferCalc.GetNextPressTime(isJumpStarting, jumpBuffer.LastPressTime));
-            crouchState.StoreCrouched(isCrouched);
-            cameraState.StoreFarView(isFarView);
-            airState.StoreGroundTime(groundTime);
-            Vector3 eyePosition = targetReader.ReadTarget();
-            blendCalc.GetTrackAction(keepBeat, tickTrackAction, stopTrackAction)(eyePosition);
-            blendCalc.GetFinishAction(keepBeat, holdEyeAction, finishEyeAction)(eyePosition);
+            Vector3 bodyPosition = transform.TransformPoint(bodyOffset);
+            Quaternion bodyRotation = bodyReader.ReadRotation();
+            Vector3 eyePosition = targetReader.ReadPosition();
+            return new MovePose(bodyPosition, bodyRotation, modelScale, eyePosition);
         }
 
-        // [화면 턴] 마지막 두 박자 사이에서 지금 화면 시각만큼 섞은 카메라 기준점 위치를 카메라 따라가기 대상에 적용한다
+        public void RunMove()
+        {
+            float deltaTime = timeReader.ReadFixedStep();
+            double currentTime = timeReader.ReadFixedTime();
+            bool isGrounded = bodyReader.IsGrounded();
+            Vector3 rootPosition = bodyReader.ReadPosition();
+            float currentYaw = bodyReader.ReadYaw();
+            Vector2 moveInput = moveInputState.MoveInput;
+            bool wasCrouched = crouchState.IsCrouched;
+            bool wantsCrouch = crouchCalc.WantsCrouch(inputState.IsCrouchHeld, inputState.IsSprintHeld);
+            Vector3 standShift = sizeCalc.GetStandShift(isGrounded);
+            bool wantsStand = crouchCalc.WantsStand(wasCrouched, wantsCrouch);
+            Vector3 standBottom = sizeCalc.GetStandBottom(rootPosition, standShift);
+            Vector3 standTop = sizeCalc.GetStandTop(rootPosition, standShift);
+            bool hasRoom = standRoomReader.HasStandRoom(wantsStand, standBottom, standTop);
+            bool isCrouched = crouchCalc.IsCrouched(wantsCrouch, wasCrouched, hasRoom);
+            bool isSprinting = speedCalc.IsSprinting(inputState.IsSprintHeld, moveInput, isCrouched);
+            float targetSpeed = speedCalc.GetTargetSpeed(isSprinting, isCrouched, velocityState.WalkSpeed, deltaTime);
+            bool isJumpStarting = jumpBufferCalc.CanStartJump(isGrounded, jumpBuffer.LastPressTime, currentTime);
+            bool isFirstView = viewState.IsFirstView;
+            float lookYaw = viewReader.ReadLookYaw(isFirstView);
+            Vector3 wishDirection = directionCalc.GetDirection(moveInput, lookYaw);
+            bool isGroundMove = moveCalculator.CheckGroundMove(isGrounded, isJumpStarting);
+            Vector3 walkVelocity = moveCalculator.GetWalkVelocity(velocityState.WalkVelocity, velocityState.WalkSpeed, wishDirection, isGroundMove, targetSpeed, deltaTime);
+            float verticalSpeed = jumpFallCalc.GetFallVelocity(velocityState.VerticalSpeed, isGroundMove, isJumpStarting, deltaTime);
+            bool waitingStand = crouchCalc.WantsStand(isCrouched, wantsCrouch);
+            ShouldRunMove = tickCalc.ShouldRunMove(moveInput, walkVelocity, isGroundMove, waitingStand);
+            float bodyHeight = sizeCalc.GetHeight(isCrouched);
+            bool isPoseChanged = crouchCalc.HasPoseChanged(isCrouched, wasCrouched);
+            Vector3 bodyCenter = sizeCalc.GetCenter(bodyHeight);
+            modelScale = sizeCalc.GetBodyScale(bodyHeight);
+            Vector3 poseShift = sizeCalc.GetPoseShift(isCrouched, standShift);
+            bodySize.ApplySize(isPoseChanged, bodyHeight, bodyCenter, poseShift);
+            Vector3 moveDelta = moveDeltaCalc.GetMoveDelta(walkVelocity, verticalSpeed, deltaTime);
+            bodyMovement.ApplyMove(moveDelta);
+            bool shouldTurn = turnCalc.ShouldTurn(isFirstView, wishDirection);
+            float targetYaw = turnCalc.GetTargetYaw(wishDirection);
+            float nextYaw = turnCalc.GetNextYaw(currentYaw, targetYaw, deltaTime);
+            float bodyYaw = turnCalc.GetBodyYaw(isFirstView, lookYaw, nextYaw);
+            bodyRotation.ApplyTurn(shouldTurn, bodyYaw);
+            Vector3 actualVelocity = bodyReader.ReadVelocity();
+            Vector3 actualWalk = moveCalculator.GetActualWalk(actualVelocity);
+            bool isStillGrounded = bodyReader.IsGrounded();
+            bool isProbing = snapCalc.ShouldProbe(isGroundMove, isStillGrounded);
+            Vector3 movedPosition = bodyReader.ReadPosition();
+            Vector3 footCenter = sizeCalc.GetFootCenter(movedPosition);
+            RaycastHit sphereHit = groundReader.ReadSphereHit(isProbing, footCenter);
+            bool isSweepWalkable = snapCalc.IsWalkable(sphereHit);
+            bool needsLine = snapCalc.ShouldRaycast(isProbing, isSweepWalkable);
+            RaycastHit rayHit = groundReader.ReadRayHit(needsLine, footCenter);
+            bool isLineWalkable = snapCalc.IsWalkable(rayHit);
+            bool shouldSnap = snapCalc.ShouldSnap(isSweepWalkable, isLineWalkable);
+            Vector3 snapDelta = snapCalc.GetSnapDelta(isSweepWalkable, sphereHit, rayHit);
+            bodyMovement.ApplySnap(shouldSnap, snapDelta);
+            Vector3 topShift = sizeCalc.GetTopShift(bodyHeight);
+            Vector3 eyePosition = cameraCalc.GetEyePosition(topShift);
+            cameraMotion.ApplyEye(isPoseChanged, eyePosition);
+            bool useFarDistance = cameraCalc.UseFarDistance(isSprinting, actualWalk);
+            cameraMotion.ApplyRange(useFarDistance, distanceState.UseFarDistance);
+            float moveSpeed = animCalc.GetMoveSpeed(actualWalk);
+            double groundTime = animCalc.GetGroundTime(isGrounded, currentTime, groundState.LastGroundTime);
+            float playRate = animCalc.GetPlayRate(moveSpeed);
+            bool isRising = animCalc.IsRising(verticalSpeed);
+            bool isFreeFall = animCalc.IsFreeFalling(currentTime, groundTime);
+            motionAnimator.ApplyAnimation(moveSpeed, playRate, isRising, isGrounded, isFreeFall);
+            velocityState.StoreVelocity(actualWalk, moveSpeed, verticalSpeed);
+            double pressTime = jumpBufferCalc.GetNextPressTime(isJumpStarting, jumpBuffer.LastPressTime);
+            jumpBuffer.StorePressTime(pressTime);
+            crouchState.StoreCrouched(isCrouched);
+            distanceState.StoreDistance(useFarDistance);
+            groundState.StoreGroundTime(groundTime);
+        }
+
+        // 시점에 필요한 값만 읽어 해당 카메라에 전달합니다.
+        private void ApplyView(bool isFirstView, float lookYaw)
+        {
+            if (isFirstView)
+            {
+                viewController.ShowFirstView(lookYaw);
+                return;
+            }
+
+            Vector3 viewForward = viewReader.ReadForward();
+            Vector3 targetPosition = targetReader.ReadPosition();
+            Vector3 orbitStart = viewCalc.GetOrbitStart(targetPosition, viewForward);
+            Quaternion orbitLook = viewCalc.GetOrbitLook(viewForward);
+            viewController.ShowThirdView(orbitStart, orbitLook, lookYaw);
+            modelView.ResetRotation();
+        }
+
+        private void HandleTick()
+        {
+            MoveController.TickMove();
+        }
+
         private void HandleFrame()
         {
-            float blendRate = blendCalc.GetBlendRate(timeReader.ReadFrameTime(), timeReader.ReadFixedTime(), timeReader.ReadDeltaTime());
-            smoothApplier.ApplySmooth(blendCalc.GetBlendEye(eyeTrack.PreviousEye, eyeTrack.CurrentEye, blendRate));
+            MoveController.UpdateVisuals();
         }
     }
 }

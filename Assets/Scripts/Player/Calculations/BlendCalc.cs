@@ -1,33 +1,28 @@
-using System;
 using UnityEngine;
 
 namespace Player
 {
-    // 화면 시각과 박자 시각으로 두 박자 사이 위치를 섞을 비율과 섞은 위치, 박자 끝 보관·마무리 함수를 계산하는 계산 클래스
+    // 같은 보간 비율로 모델과 카메라의 위치·회전을 계산합니다.
     public class BlendCalc
     {
-        // 마지막 박자가 시작된 뒤 지난 시간을 박자 간격으로 나눈 값(0~1)을 섞는 비율로 계산한다
+        // 마지막 FixedUpdate가 시작된 뒤 지난 시간을 FixedUpdate 간격으로 나눈 값(0~1)을 섞는 비율로 계산한다
         public float GetBlendRate(double frameTime, double tickTime, float tickLength)
         {
-            return Mathf.Clamp01((float)((frameTime - tickTime) / tickLength));
+            double elapsedTime = frameTime - tickTime;
+            float blendRate = (float)(elapsedTime / tickLength);
+            return Mathf.Clamp01(blendRate);
         }
 
-        // 바로 전 박자 위치와 이번 박자 위치를 섞는 비율만큼 섞은 위치를 계산한다
-        public Vector3 GetBlendEye(Vector3 previousEye, Vector3 currentEye, float blendRate)
+        // 바로 전 FixedUpdate 위치와 이번 FixedUpdate 위치를 섞는 비율만큼 섞은 위치를 계산한다
+        public Vector3 BlendPosition(Vector3 previousPosition, Vector3 currentPosition, float blendRate)
         {
-            return Vector3.Lerp(previousEye, currentEye, blendRate);
+            return Vector3.Lerp(previousPosition, currentPosition, blendRate);
         }
 
-        // 박자를 계속 받으면 박자 위치 보관 함수를, 멈추면 두 위치를 같게 맞추는 보관 함수를 고른다
-        public Action<Vector3> GetTrackAction(bool keepBeat, Action<Vector3> tickAction, Action<Vector3> stopAction)
+        // 이전 회전과 현재 회전 사이에서 표시할 회전을 계산합니다.
+        public Quaternion BlendRotation(Quaternion previousRotation, Quaternion currentRotation, float blendRate)
         {
-            return keepBeat ? tickAction : stopAction;
-        }
-
-        // 박자를 계속 받으면 유지 함수를, 멈추면 카메라 따라가기 대상을 실제 위치에 맞추는 마무리 함수를 고른다
-        public Action<Vector3> GetFinishAction(bool keepBeat, Action<Vector3> holdAction, Action<Vector3> finishAction)
-        {
-            return keepBeat ? holdAction : finishAction;
+            return Quaternion.Slerp(previousRotation, currentRotation, blendRate);
         }
     }
 }

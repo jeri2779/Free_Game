@@ -20,7 +20,7 @@ namespace Player
         }
 
         // 질주 키를 누르고, 앞(W)이 들어간 이동이고, 앉아 있지 않으면 질주로 판단한다
-        public bool CheckSprint(bool isSprintHeld, Vector2 moveInput, bool isCrouched)
+        public bool IsSprinting(bool isSprintHeld, Vector2 moveInput, bool isCrouched)
         {
             return isSprintHeld && moveInput.y > 0f && !isCrouched;
         }

@@ -14,7 +14,7 @@ namespace Player
         }
 
         // 카메라 기준점의 지금 위치(월드 좌표)를 돌려준다
-        public Vector3 ReadTarget()
+        public Vector3 ReadPosition()
         {
             return targetTransform.position;
         }

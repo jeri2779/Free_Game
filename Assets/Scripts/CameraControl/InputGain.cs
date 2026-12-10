@@ -3,14 +3,14 @@ using Unity.Cinemachine;
 namespace CameraControl
 {
     // 계산된 Gain 을 Cinemachine 마우스 입력의 좌우·위아래 축에 적용하는 적용 클래스
-    public class GainApplier
+    public class InputGain
     {
         private readonly CinemachineInputAxisController axisController;
         private readonly string yawAxisName;
         private readonly string pitchAxisName;
 
         // Gain 을 적용할 Cinemachine 마우스 입력 부품과, 그 카메라가 좌우·위아래 축에 붙인 이름을 받아 둔다
-        public GainApplier(CinemachineInputAxisController axisController, string yawAxisName, string pitchAxisName)
+        public InputGain(CinemachineInputAxisController axisController, string yawAxisName, string pitchAxisName)
         {
             this.axisController = axisController;
             this.yawAxisName = yawAxisName;

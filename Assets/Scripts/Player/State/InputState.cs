@@ -1,7 +1,7 @@
 namespace Player
 {
     // 질주 키(Shift)·앉기 키(Ctrl)를 지금 누르고 있는지 다음 턴까지 보관하는 상태 클래스
-    public class KeyState
+    public class InputState
     {
         // 질주 키를 누르고 있는지 돌려준다
         public bool IsSprintHeld { get; private set; }

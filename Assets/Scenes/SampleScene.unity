@@ -237,8 +237,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.20106588, y: 0.000000029193698, z: -0.0000000059922316, w: 0.9795777}
-  m_LocalPosition: {x: 50, y: 4, z: 43}
+  m_LocalRotation: {x: 0.13608086, y: 0.0000000295251, z: -0.0000000040555266, w: 0.99069774}
+  m_LocalPosition: {x: 50, y: 2.2, z: 47.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -849,7 +849,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b9495ae783dfc4c4ab8d98f4b6ad86db, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CameraControl.GainSequencer
+  m_EditorClassIdentifier: Assembly-CSharp::CameraControl.GainSetup
   lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
   yawAxisName: Look X (Pan)
   pitchAxisName: Look Y (Tilt)
@@ -1094,8 +1094,8 @@ MonoBehaviour:
       Size: {x: 0.8, y: 0.8}
       Offset: {x: 0, y: 0}
   CenterOnActivate: 1
-  TargetOffset: {x: 0, y: 0, z: 0}
-  Damping: {x: 0.5, y: 0.5}
+  TargetOffset: {x: 0, y: 0.5, z: 0}
+  Damping: {x: 0, y: 0}
   Lookahead:
     Enabled: 0
     Time: 0
@@ -1124,13 +1124,13 @@ MonoBehaviour:
   Radius: 8
   Orbits:
     Top:
-      Radius: 3
-      Height: 8
-    Center:
-      Radius: 7
+      Radius: 1.5
       Height: 3
+    Center:
+      Radius: 2.5
+      Height: 1.2
     Bottom:
-      Radius: 3
+      Radius: 1.5
       Height: 0.3
     SplineCurvature: 0.5
   RecenteringTarget: 2
@@ -1215,8 +1215,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1530319318}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.20106587, y: 0.000000029193696, z: -0.0000000059922303, w: 0.9795778}
-  m_LocalPosition: {x: 50, y: 4, z: 43}
+  m_LocalRotation: {x: 0.13608085, y: 0.000000029525097, z: -0.0000000040555257, w: 0.99069774}
+  m_LocalPosition: {x: 50, y: 2.2, z: 47.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1265,7 +1265,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a1b486aac981264448776bd8870ea8e5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CursorControl.CursorLockApplier
+  m_EditorClassIdentifier: Assembly-CSharp::CursorControl.CursorLock
 --- !u!4 &1593816586
 Transform:
   m_ObjectHideFlags: 0

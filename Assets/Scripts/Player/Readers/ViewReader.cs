@@ -1,3 +1,4 @@
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace Player
@@ -6,11 +7,15 @@ namespace Player
     public class ViewReader
     {
         private readonly Transform cameraTransform;
+        private readonly CinemachineOrbitalFollow cameraOrbit;
+        private readonly CinemachinePanTilt firstPan;
 
         // 방향을 읽어 올 카메라를 받아 둔다
-        public ViewReader(Transform cameraTransform)
+        public ViewReader(Transform cameraTransform, CinemachineOrbitalFollow cameraOrbit, CinemachinePanTilt firstPan)
         {
             this.cameraTransform = cameraTransform;
+            this.cameraOrbit = cameraOrbit;
+            this.firstPan = firstPan;
         }
 
         // 카메라 앞쪽 방향을 돌려준다
@@ -19,16 +24,15 @@ namespace Player
             return cameraTransform.forward;
         }
 
-        // 카메라 오른쪽 방향을 돌려준다
-        public Vector3 ReadRight()
+        // 이동 계산에는 화면에 표시된 회전 대신 시점 축의 계산값을 전달합니다.
+        public float ReadLookYaw(bool isFirstView)
         {
-            return cameraTransform.right;
-        }
+            if (isFirstView)
+            {
+                return firstPan.PanAxis.Value;
+            }
 
-        // 카메라가 바라보는 좌우 각도(도)를 돌려준다
-        public float ReadYaw()
-        {
-            return cameraTransform.eulerAngles.y;
+            return cameraOrbit.HorizontalAxis.Value;
         }
     }
 }

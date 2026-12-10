@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Player
 {
-    // 계산된 속도·재생 배율·점프·땅·공중 값을 보이는 몸의 애니메이터 신호에 적용하는 적용 클래스
-    public class AnimApplier
+    // 계산된 속도·재생 배율·점프·땅·공중 값을 캐릭터 모델의 애니메이터 파라미터에 적용하는 적용 클래스
+    public class MotionAnimator
     {
         // 애니메이터 컨트롤러가 그림 섞기 속도에 붙인 이름
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
@@ -22,8 +22,8 @@ namespace Player
 
         private readonly Animator bodyAnimator;
 
-        // 신호를 넣을 보이는 몸의 애니메이터를 받아 둔다
-        public AnimApplier(Animator bodyAnimator)
+        // 파라미터를 넣을 캐릭터 모델의 애니메이터를 받아 둔다
+        public MotionAnimator(Animator bodyAnimator)
         {
             this.bodyAnimator = bodyAnimator;
         }
@@ -34,11 +34,11 @@ namespace Player
             bodyAnimator.fireEvents = false;
         }
 
-        // 계산된 값들을 애니메이터 신호에 넣는다
-        public void ApplyAnimation(float blendSpeed, float motionScale, bool isRising, bool isGrounded, bool isFreeFall)
+        // 계산된 값들을 애니메이터 파라미터에 넣는다
+        public void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
         {
-            bodyAnimator.SetFloat(SpeedHash, blendSpeed);
-            bodyAnimator.SetFloat(MotionSpeedHash, motionScale);
+            bodyAnimator.SetFloat(SpeedHash, moveSpeed);
+            bodyAnimator.SetFloat(MotionSpeedHash, playRate);
             bodyAnimator.SetBool(JumpHash, isRising);
             bodyAnimator.SetBool(GroundedHash, isGrounded);
             bodyAnimator.SetBool(FreeFallHash, isFreeFall);

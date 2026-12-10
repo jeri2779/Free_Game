@@ -14,21 +14,21 @@ namespace Player
         }
 
         // 실제로 움직인 걷기 속도의 크기를 그림 섞기 속도로 계산한다
-        public float GetBlendSpeed(Vector3 actualWalk)
+        public float GetMoveSpeed(Vector3 actualWalk)
         {
             return actualWalk.magnitude;
         }
 
         // 측정한 발 맞춤 배율과, 달리기 그림 기준 속도보다 빠를 때의 배율 중 큰 값을 재생 배율로 계산한다 (발 미끄러짐 방지)
-        public float GetMotionScale(float blendSpeed)
+        public float GetPlayRate(float moveSpeed)
         {
-            return Mathf.Max(animSettings.FootRateCurve.Evaluate(blendSpeed), blendSpeed / animSettings.RunClipSpeed);
+            return Mathf.Max(animSettings.FootRateCurve.Evaluate(moveSpeed), moveSpeed / animSettings.RunClipSpeed);
         }
 
         // 떨어짐 속도가 위쪽이면 점프로 올라가는 중이라고 판단한다
-        public bool CheckRising(float fallVelocity)
+        public bool IsRising(float verticalSpeed)
         {
-            return fallVelocity > 0f;
+            return verticalSpeed > 0f;
         }
 
         // 땅에 닿아 있으면 지금 시각을, 아니면 보관된 마지막 땅 닿음 시각을 계산한다
@@ -38,7 +38,7 @@ namespace Player
         }
 
         // 마지막 땅 닿음 시각에서 공중 그림 대기 시간보다 오래 지났으면 공중이라고 판단한다
-        public bool CheckFreeFall(double currentTime, double groundTime)
+        public bool IsFreeFalling(double currentTime, double groundTime)
         {
             return currentTime - groundTime > animSettings.FallDelay;
         }
