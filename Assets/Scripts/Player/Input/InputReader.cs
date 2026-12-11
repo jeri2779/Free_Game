@@ -15,19 +15,19 @@ namespace Player
         [SerializeField] private InputActionReference viewAction;
 
         // 이동 입력(W/A/S/D)이 바뀌거나 끝났을 때 지금 이동 값을 알린다
-        public event Action<Vector2> MoveChanged = delegate { };
+        public event Action<Vector2> MoveChanged;
 
         // 점프 키(Space)를 눌렀을 때 알린다
-        public event Action JumpPressed = delegate { };
+        public event Action JumpPressed;
 
         // 질주 키(양쪽 Shift)를 누르거나 모두 뗐을 때 지금 누름 여부를 알린다
-        public event Action<bool> SprintChanged = delegate { };
+        public event Action<bool> SprintChanged;
 
         // 앉기 키(양쪽 Ctrl)를 누르거나 모두 뗐을 때 지금 누름 여부를 알린다
-        public event Action<bool> CrouchChanged = delegate { };
+        public event Action<bool> CrouchChanged;
 
         // 시점 전환 키(V)를 눌렀을 때 알린다
-        public event Action ViewToggled = delegate { };
+        public event Action ViewToggled;
 
         // 액션 알림에 전달 함수를 연결하고 액션을 켠다
         private void OnEnable()
@@ -63,31 +63,31 @@ namespace Player
         // 이동 액션 값이 바뀌거나 끝나면 지금 이동 값을 알린다
         private void SendMove(InputAction.CallbackContext callbackContext)
         {
-            MoveChanged(callbackContext.ReadValue<Vector2>());
+            MoveChanged?.Invoke(callbackContext.ReadValue<Vector2>());
         }
 
         // 점프 액션이 눌리면 점프 누름을 알린다
         private void SendJump(InputAction.CallbackContext callbackContext)
         {
-            JumpPressed();
+            JumpPressed?.Invoke();
         }
 
         // 질주 액션이 눌리거나 끝나면 지금 누름 여부를 알린다
         private void SendSprint(InputAction.CallbackContext callbackContext)
         {
-            SprintChanged(callbackContext.ReadValueAsButton());
+            SprintChanged?.Invoke(callbackContext.ReadValueAsButton());
         }
 
         // 앉기 액션이 눌리거나 끝나면 지금 누름 여부를 알린다
         private void SendCrouch(InputAction.CallbackContext callbackContext)
         {
-            CrouchChanged(callbackContext.ReadValueAsButton());
+            CrouchChanged?.Invoke(callbackContext.ReadValueAsButton());
         }
 
         // 시점 전환 액션이 눌리면 시점 전환을 알린다
         private void SendView(InputAction.CallbackContext callbackContext)
         {
-            ViewToggled();
+            ViewToggled?.Invoke();
         }
     }
 }
