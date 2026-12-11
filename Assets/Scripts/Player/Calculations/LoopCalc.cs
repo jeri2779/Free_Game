@@ -16,8 +16,8 @@ namespace Player
         // FixedUpdate 턴 함수와 화면 턴 함수를 실행 순서에 넣을 항목으로 한 번만 만들어 둔다
         public LoopCalc(PlayerLoopSystem.UpdateFunction tickHandler, PlayerLoopSystem.UpdateFunction frameHandler)
         {
-            tickSystem = new PlayerLoopSystem { type = typeof(TickSystem), updateDelegate = tickHandler };
-            frameSystem = new PlayerLoopSystem { type = typeof(FrameSystem), updateDelegate = frameHandler };
+            tickSystem = new PlayerLoopSystem { type = typeof(LoopCalc), updateDelegate = tickHandler };
+            frameSystem = new PlayerLoopSystem { type = typeof(LoopCalc), updateDelegate = frameHandler };
         }
 
         // 우리가 넣은 처리를 모두 뺀 뒤 이동 처리는 FixedUpdate 입력 처리 바로 뒤에, 카메라 보간 처리는 LateUpdate 바로 앞에 넣은 실행 순서를 계산한다
@@ -67,10 +67,10 @@ namespace Player
             return InsertSystem(cleanSteps, lateSlot, frameSystem);
         }
 
-        // 이동 처리와 카메라 보간 처리를 뺀 목록을 계산한다 (이미 들어 있어도 겹쳐 넣지 않게 함)
+        // 이 객체가 등록한 실행 함수를 비교해 이동 처리와 카메라 보간 처리를 제거한 목록을 계산한다
         private PlayerLoopSystem[] RemoveOwn(PlayerLoopSystem[] phaseSteps)
         {
-            return Array.FindAll(phaseSteps, step => step.type != typeof(TickSystem) && step.type != typeof(FrameSystem));
+            return Array.FindAll(phaseSteps, step => step.updateDelegate != tickSystem.updateDelegate && step.updateDelegate != frameSystem.updateDelegate);
         }
 
         // 목록의 정해진 자리에 항목 하나를 넣은 새 목록을 계산한다
@@ -81,14 +81,5 @@ namespace Player
             return insertedSteps.ToArray();
         }
 
-        // 실행 순서 안에서 이동 처리를 알아보는 표시
-        private struct TickSystem
-        {
-        }
-
-        // 실행 순서 안에서 카메라 보간 처리를 알아보는 표시
-        private struct FrameSystem
-        {
-        }
     }
 }
