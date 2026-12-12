@@ -1,27 +1,19 @@
 using Unity.Cinemachine;
 using UnityEngine;
-using UnityEngine.Animations;
 using UnityEngine.Rendering;
 
 namespace Player
 {
-    // 시점 전환에 필요한 카메라 우선순위와 회전 축을 적용합니다.
-    public class ViewController
+    public sealed class ViewController
     {
-        // 3인칭 카메라(우선순위 0)보다 앞서 화면을 맡게 하는 1인칭 카메라 우선순위
         private const int FrontPriority = 1;
-        // 3인칭 카메라(우선순위 0)에게 화면을 넘기는 1인칭 카메라 우선순위
         private const int BackPriority = -1;
-        private readonly CinemachineCamera firstCamera;
-        private readonly CinemachineCamera thirdCamera;
-        private readonly CinemachineOrbitalFollow cameraOrbit;
+        private const float BackDistance = 5f;
+        private readonly ViewRig viewRig;
         private readonly CinemachinePanTilt firstPan;
 
-        private const float BackDistance = 5f;
-        private readonly Transform cameraTransform;
-        private readonly Transform eyeTransform;
-
         public bool IsFirstView { get; private set; }
+
         public float LookYaw
         {
             get
@@ -31,51 +23,47 @@ namespace Player
                     return firstPan.PanAxis.Value;
                 }
 
-                return cameraOrbit.HorizontalAxis.Value;
+                return viewRig.CameraOrbit.HorizontalAxis.Value;
             }
         }
 
-        public ViewController(CinemachineCamera firstCamera, CinemachineCamera thirdCamera,
-            CinemachineOrbitalFollow cameraOrbit, Transform cameraTransform, Transform eyeTransform)
+        public ViewController(ViewRig viewRig)
         {
-            this.firstCamera = firstCamera;
-            this.thirdCamera = thirdCamera;
-            this.cameraOrbit = cameraOrbit;
-            this.cameraTransform = cameraTransform;
-            this.eyeTransform = eyeTransform;
-            firstPan = firstCamera.GetComponent<CinemachinePanTilt>();
-            firstCamera.Priority = BackPriority;
+            this.viewRig = viewRig;
+            firstPan = viewRig.FirstCamera.GetComponent<CinemachinePanTilt>();
         }
 
-        public void ChangeView(Transform bodyTransform)
+        public void ChangeView(float lookYaw)
         {
-            float lookYaw = LookYaw;
             IsFirstView = !IsFirstView;
             if (IsFirstView)
             {
                 firstPan.PanAxis.Value = lookYaw;
-                firstCamera.Priority = FrontPriority;
-                return;
+            }
+            else
+            {
+                Vector3 viewForward = viewRig.CameraTransform.forward;
+                Vector3 orbitStart = viewRig.EyeTransform.position - viewForward * BackDistance;
+                viewRig.ThirdCamera.ForceCameraPosition(orbitStart, Quaternion.LookRotation(viewForward));
+                viewRig.CameraOrbit.HorizontalAxis.Value = lookYaw;
+                viewRig.BodyTransform.localRotation = Quaternion.identity;
             }
 
-            Vector3 viewForward = cameraTransform.forward;
-            Vector3 orbitStart = eyeTransform.position - viewForward * BackDistance;
-            thirdCamera.ForceCameraPosition(orbitStart, Quaternion.LookRotation(viewForward));
-            cameraOrbit.HorizontalAxis.Value = lookYaw;
-            firstCamera.Priority = BackPriority;
-            bodyTransform.localRotation = Quaternion.identity;
+            ApplyView();
         }
 
-        public void ApplyModel(Renderer bodyRenderer, RotationConstraint bodyFollow)
+        public void ApplyView()
         {
-            bodyFollow.constraintActive = IsFirstView;
+            viewRig.BodyFollow.constraintActive = IsFirstView;
             if (IsFirstView)
             {
-                bodyRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                viewRig.FirstCamera.Priority = FrontPriority;
+                viewRig.BodyRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                 return;
             }
 
-            bodyRenderer.shadowCastingMode = ShadowCastingMode.On;
+            viewRig.FirstCamera.Priority = BackPriority;
+            viewRig.BodyRenderer.shadowCastingMode = ShadowCastingMode.On;
         }
     }
 }

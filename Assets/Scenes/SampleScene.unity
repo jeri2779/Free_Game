@@ -642,26 +642,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fec6feb473c26bf4089af00067794589, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovementExecutor
-  groundSettings: {fileID: 11400000, guid: effd3eb4765f6fa458f2f4780d9f3315, type: 2}
-  airSettings: {fileID: 11400000, guid: 97823cc867a17ee449614e29cf79acbd, type: 2}
-  jumpSettings: {fileID: 11400000, guid: cb1f0de31b0a18a46a3e22ce18a58abd, type: 2}
-  gravitySettings: {fileID: 11400000, guid: 66b8ce0ce553a3e45b885faab905f5a5, type: 2}
-  sprintSettings: {fileID: 11400000, guid: d09d98c89fef4fe4683178109236fe5a, type: 2}
-  crouchSettings: {fileID: 11400000, guid: fb328fbd49140fe4e8da0edfc71fcb73, type: 2}
-  turnSettings: {fileID: 11400000, guid: 649af04f586a53f46ae46d1e1c108957, type: 2}
+  motionSettings:
+    groundSettings: {fileID: 11400000, guid: effd3eb4765f6fa458f2f4780d9f3315, type: 2}
+    airSettings: {fileID: 11400000, guid: 97823cc867a17ee449614e29cf79acbd, type: 2}
+    jumpSettings: {fileID: 11400000, guid: cb1f0de31b0a18a46a3e22ce18a58abd, type: 2}
+    gravitySettings: {fileID: 11400000, guid: 66b8ce0ce553a3e45b885faab905f5a5, type: 2}
+    sprintSettings: {fileID: 11400000, guid: d09d98c89fef4fe4683178109236fe5a, type: 2}
+    crouchSettings: {fileID: 11400000, guid: fb328fbd49140fe4e8da0edfc71fcb73, type: 2}
+    turnSettings: {fileID: 11400000, guid: 649af04f586a53f46ae46d1e1c108957, type: 2}
+  viewRig:
+    cameraTransform: {fileID: 330585546}
+    bodyTransform: {fileID: 894961787}
+    cameraOrbit: {fileID: 1530319321}
+    firstCamera: {fileID: 1411285028}
+    thirdCamera: {fileID: 1530319322}
+    bodyRenderer: {fileID: 2099861407}
+    bodyFollow: {fileID: 894961788}
+    smoothTarget: {fileID: 887281041}
+    eyeTransform: {fileID: 287321986}
   animSettings: {fileID: 11400000, guid: 0da7aba6c5c35dd46ad26f905dae947c, type: 2}
   solidSettings: {fileID: 11400000, guid: 85ebb465a3a61514b8b1946e99546135, type: 2}
   inputReader: {fileID: 1276372099}
-  cameraTransform: {fileID: 330585546}
-  bodyTransform: {fileID: 894961787}
-  cameraOrbit: {fileID: 1530319321}
   bodyAnimator: {fileID: 1989603699}
-  firstCamera: {fileID: 1411285028}
-  thirdCamera: {fileID: 1530319322}
-  bodyRenderer: {fileID: 2099861407}
-  bodyFollow: {fileID: 894961788}
-  smoothTarget: {fileID: 887281041}
-  eyeTransform: {fileID: 287321986}
 --- !u!114 &1276372099
 MonoBehaviour:
   m_ObjectHideFlags: 0

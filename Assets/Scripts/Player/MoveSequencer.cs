@@ -1,36 +1,20 @@
-using Unity.Cinemachine;
 using UnityEngine;
-using UnityEngine.Animations;
 using UnityEngine.Serialization;
 
 namespace Player
 {
-    // 씬 참조를 준비하고 고정 간격의 이동 계산을 수행합니다.
+    // 기능을 연결하고 고정 간격 이동과 화면 보간의 순서를 관리합니다.
     [RequireComponent(typeof(CharacterController))]
     public class MoveSequencer : MonoBehaviour
     {
-        [SerializeField] private GroundSettings groundSettings;
-        [SerializeField] private AirSettings airSettings;
-        [SerializeField] private JumpSettings jumpSettings;
-        [SerializeField] private GravitySettings gravitySettings;
-        [SerializeField] private SprintSettings sprintSettings;
-        [SerializeField] private CrouchSettings crouchSettings;
-        [SerializeField] private TurnSettings turnSettings;
+        [SerializeField] private MotionSettings motionSettings;
+        [SerializeField] private ViewRig viewRig;
         [SerializeField] private AnimSettings animSettings;
         [SerializeField] private SolidSettings solidSettings;
         [FormerlySerializedAs("playerInputReader")] [SerializeField] private InputReader inputReader;
-        [SerializeField] private Transform cameraTransform;
-        [SerializeField] private Transform bodyTransform;
-        [SerializeField] private CinemachineOrbitalFollow cameraOrbit;
         [SerializeField] private Animator bodyAnimator;
-        [SerializeField] private CinemachineCamera firstCamera;
-        [SerializeField] private CinemachineCamera thirdCamera;
-        [SerializeField] private Renderer bodyRenderer;
-        [SerializeField] private RotationConstraint bodyFollow;
-        [SerializeField] private Transform smoothTarget;
-        [SerializeField] private Transform eyeTransform;
 
-        private readonly InputState inputState = new InputState();
+        private CharacterController playerBody;
         private LoopController loopController;
         private CrouchController crouchController;
         private MotionController motionController;
@@ -41,77 +25,75 @@ namespace Player
         private PoseBlender poseBlender;
 
         public bool IsFirstView => viewController.IsFirstView;
-        public bool ShouldRunMove => motionController.NeedsMovement || crouchController.WaitingStand;
+        public bool ShouldRunMove => isActiveAndEnabled && (motionController.NeedsMovement || crouchController.WaitingStand);
 
         private void Awake()
         {
-            var playerBody = GetComponent<CharacterController>();
-            var sizeCalc = new SizeCalc(playerBody, bodyTransform.localScale, crouchSettings);
+            playerBody = GetComponent<CharacterController>();
+            var sizeCalc = new SizeCalc(playerBody, viewRig.BodyTransform.localScale, motionSettings.CrouchSettings);
             crouchController = new CrouchController(playerBody, sizeCalc, solidSettings.SolidLayers);
             groundController = new GroundController(playerBody, sizeCalc, solidSettings.SolidLayers);
+            motionController = new MotionController(playerBody, motionSettings);
 
-            var moveCalc = new MoveCalculator(groundSettings, airSettings, crouchSettings, sprintSettings);
-            var jumpCalc = new JumpFallCalc(jumpSettings, gravitySettings);
-            motionController = new MotionController(playerBody, moveCalc, jumpCalc, turnSettings);
-
-            viewController = new ViewController(firstCamera, thirdCamera, cameraOrbit, cameraTransform, eyeTransform);
-            cameraMotion = new CameraMotion(cameraOrbit, eyeTransform, sprintSettings);
+            viewController = new ViewController(viewRig);
+            cameraMotion = new CameraMotion(viewRig.CameraOrbit, viewRig.EyeTransform, motionSettings.SprintSettings);
             motionAnimator = new MotionAnimator(bodyAnimator, animSettings);
-            poseBlender = new PoseBlender(transform, bodyTransform, eyeTransform, smoothTarget);
-            loopController = new LoopController(TickMove, UpdateVisuals);
+            poseBlender = new PoseBlender(transform, viewRig);
+            loopController = new LoopController(RunMove, UpdateVisuals);
         }
 
         private void OnEnable()
         {
-            inputReader.MoveChanged += StoreMove;
-            inputReader.SprintChanged += StoreSprint;
-            inputReader.CrouchChanged += StoreCrouch;
-            inputReader.JumpPressed += PressJump;
-            inputReader.ViewToggled += ChangeView;
-            viewController.ApplyModel(bodyRenderer, bodyFollow);
+            viewController.ApplyView();
+            cameraMotion.EnableCamera();
+            motionAnimator.EnableAnimation();
             ResetDisplay();
-            loopController.StartLoops();
+            inputReader.RefreshInput();
+            inputReader.InputChanged += loopController.StartLoops;
+            inputReader.ViewToggled += ChangeView;
+            loopController.EnableLoop();
         }
 
         private void OnDisable()
         {
-            inputReader.MoveChanged -= StoreMove;
-            inputReader.SprintChanged -= StoreSprint;
-            inputReader.CrouchChanged -= StoreCrouch;
-            inputReader.JumpPressed -= PressJump;
+            inputReader.InputChanged -= loopController.StartLoops;
             inputReader.ViewToggled -= ChangeView;
-            loopController.StopLoops();
+            loopController.DisableLoop();
+            inputReader.ClearInput();
+            motionController.ResetMovement();
+            cameraMotion.ResetDistance();
+            motionAnimator.StopWalking();
         }
 
-        public void StoreMove(Vector2 moveInput)
+        // 외부에서 전달한 입력도 키보드와 같은 활성화 규칙을 따릅니다.
+        private InputReader ActiveInput
         {
-            inputState.MoveInput = moveInput;
-            loopController.StartLoops();
+            get
+            {
+                if (isActiveAndEnabled && inputReader.isActiveAndEnabled)
+                {
+                    return inputReader;
+                }
+
+                return null;
+            }
         }
 
-        public void StoreSprint(bool isHeld)
-        {
-            inputState.IsSprintHeld = isHeld;
-            loopController.StartLoops();
-        }
-
-        public void StoreCrouch(bool isHeld)
-        {
-            inputState.IsCrouchHeld = isHeld;
-            loopController.StartLoops();
-        }
-
-        public void PressJump()
-        {
-            inputState.JumpTime = Time.fixedTimeAsDouble;
-            loopController.StartLoops();
-        }
+        public void StoreMove(Vector2 moveInput) => ActiveInput?.StoreMove(moveInput);
+        public void StoreSprint(bool isHeld) => ActiveInput?.StoreSprint(isHeld);
+        public void StoreCrouch(bool isHeld) => ActiveInput?.StoreCrouch(isHeld);
+        public void PressJump() => ActiveInput?.PressJump();
 
         public void ChangeView()
         {
-            motionController.FaceView(viewController.LookYaw);
-            viewController.ChangeView(bodyTransform);
-            viewController.ApplyModel(bodyRenderer, bodyFollow);
+            if (ActiveInput == null)
+            {
+                return;
+            }
+
+            float lookYaw = viewController.LookYaw;
+            motionController.FaceView(lookYaw);
+            viewController.ChangeView(lookYaw);
             ResetDisplay();
             loopController.StartLoops();
         }
@@ -126,25 +108,44 @@ namespace Player
             return poseBlender.ReadPose(crouchController.ModelScale);
         }
 
-        public void RunMove()
+        private MoveStep ReadStep()
         {
-            bool wasGrounded = motionController.IsGrounded;
-            crouchController.UpdateCrouch(inputState, wasGrounded);
-            motionController.UpdateMovement(inputState, crouchController.IsCrouched, wasGrounded, viewController);
-            groundController.AdjustGround(motionController.IsGroundMove);
-            cameraMotion.UpdateCamera(crouchController, motionController);
-            motionAnimator.UpdateAnimation(motionController, wasGrounded);
+            return new MoveStep(Time.fixedTimeAsDouble, Time.fixedDeltaTime,
+                playerBody.isGrounded, viewController.LookYaw, IsFirstView);
         }
 
-        private void TickMove()
+        public void RunMove()
         {
-            RunMove();
-            poseBlender.StorePose(ReadPose());
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
+            MoveStep moveStep = ReadStep();
+            UpdatePlayer(moveStep);
+            poseBlender.StorePose(ReadPose(), moveStep.CurrentTime);
             loopController.FinishTick(ShouldRunMove);
+        }
+
+        private void UpdatePlayer(MoveStep moveStep)
+        {
+            InputState inputState = inputReader.CurrentInput;
+            crouchController.UpdateCrouch(inputState, moveStep.WasGrounded);
+            motionController.UpdateMovement(inputState, crouchController.IsCrouched, moveStep);
+            MotionResult motionResult = motionController.CurrentMotion;
+            inputReader.ConsumeJump(motionResult.StartedJump);
+            groundController.AdjustGround(motionResult.IsGroundMove);
+            cameraMotion.UpdateCamera(crouchController.IsPoseChanged, crouchController.TopShift, motionResult);
+            motionAnimator.UpdateAnimation(motionResult, moveStep);
         }
 
         private void UpdateVisuals()
         {
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
             poseBlender.UpdatePose(!IsFirstView);
             loopController.FinishFrame(poseBlender.IsBlendDone);
         }

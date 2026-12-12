@@ -20,9 +20,10 @@ namespace Player
             jumpStartVelocity = Mathf.Sqrt(JumpFormulaFactor * -gravitySettings.GravityAcceleration * jumpSettings.JumpHeight);
         }
 
-        public bool CanJump(bool isGrounded, double pressTime)
+        public bool CanJump(MoveStep moveStep, double? pressTime)
         {
-            return isGrounded && Time.fixedTimeAsDouble - pressTime <= jumpSettings.JumpBufferTime;
+            return moveStep.WasGrounded && pressTime.HasValue
+                && moveStep.CurrentTime - pressTime.Value <= jumpSettings.JumpBufferTime;
         }
 
         // 땅 이동 여부·점프 시작 여부·중력으로 다음 점프·떨어짐 속도를 계산한다

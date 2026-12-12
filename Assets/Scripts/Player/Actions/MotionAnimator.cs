@@ -29,21 +29,31 @@ namespace Player
         {
             this.bodyAnimator = bodyAnimator;
             this.animSettings = animSettings;
+        }
+
+        public void EnableAnimation()
+        {
             bodyAnimator.fireEvents = false;
         }
 
-        public void UpdateAnimation(MotionController motionController, bool wasGrounded)
+        public void StopWalking()
         {
-            double currentTime = Time.fixedTimeAsDouble;
+            bodyAnimator.SetFloat(SpeedHash, 0f);
+        }
+
+        public void UpdateAnimation(MotionResult motionResult, MoveStep moveStep)
+        {
+            bool wasGrounded = moveStep.WasGrounded;
+            double currentTime = moveStep.CurrentTime;
             if (wasGrounded)
             {
                 lastGroundTime = currentTime;
             }
 
-            float moveSpeed = motionController.WalkSpeed;
+            float moveSpeed = motionResult.WalkSpeed;
             float playRate = Mathf.Max(animSettings.FootRateCurve.Evaluate(moveSpeed),
                 moveSpeed / animSettings.RunClipSpeed);
-            bool isRising = motionController.VerticalSpeed > 0f;
+            bool isRising = motionResult.VerticalSpeed > 0f;
             bool isFreeFall = currentTime - lastGroundTime > animSettings.FallDelay;
             ApplyAnimation(moveSpeed, playRate, isRising, wasGrounded, isFreeFall);
         }

@@ -7,22 +7,21 @@ namespace Player
     {
         private readonly GroundSettings groundSettings;
         private readonly AirSettings airSettings;
-
         private readonly CrouchSettings crouchSettings;
         private readonly float sprintSpeed;
         private readonly float reachRate;
 
-        public MoveCalculator(GroundSettings groundSettings, AirSettings airSettings,
-            CrouchSettings crouchSettings, SprintSettings sprintSettings)
+        public MoveCalculator(MotionSettings settings)
         {
-            this.groundSettings = groundSettings;
-            this.airSettings = airSettings;
-            this.crouchSettings = crouchSettings;
+            groundSettings = settings.GroundSettings;
+            airSettings = settings.AirSettings;
+            crouchSettings = settings.CrouchSettings;
+            SprintSettings sprintSettings = settings.SprintSettings;
             sprintSpeed = groundSettings.MoveSpeed * sprintSettings.SpeedScale;
             reachRate = (sprintSpeed - groundSettings.MoveSpeed) / sprintSettings.ReachTime;
         }
 
-        public float GetTargetSpeed(bool isSprinting, bool isCrouched, float currentSpeed)
+        public float GetTargetSpeed(bool isSprinting, bool isCrouched, float currentSpeed, float deltaTime)
         {
             if (isCrouched)
             {
@@ -35,7 +34,12 @@ namespace Player
             }
 
             float startSpeed = Mathf.Max(currentSpeed, groundSettings.MoveSpeed);
-            return Mathf.Min(startSpeed + reachRate * Time.fixedDeltaTime, sprintSpeed);
+            return Mathf.Min(startSpeed + reachRate * deltaTime, sprintSpeed);
+        }
+
+        public static Vector3 GetDistance(Vector3 walkVelocity, float verticalSpeed, float deltaTime)
+        {
+            return (walkVelocity + Vector3.up * verticalSpeed) * deltaTime;
         }
 
         public static Vector3 GetDirection(Vector2 moveInput, float lookYaw)
@@ -51,15 +55,16 @@ namespace Player
         }
 
         // 땅 이동이면 마찰 뒤 목표 속도까지 땅 가속, 공중 이동이면 공중 가속 뒤 속도 상한으로 걷기 속도를 계산한다
-        public Vector3 GetWalkVelocity(Vector3 currentVelocity, float currentSpeed, Vector3 wishDirection, bool isGroundMove, float targetSpeed, float deltaTime)
+        public Vector3 GetWalkVelocity(MotionResult previousMotion, Vector3 wishDirection,
+            bool isGroundMove, float targetSpeed, float deltaTime)
         {
             if (isGroundMove)
             {
-                Vector3 frictionVelocity = ReduceByFriction(currentVelocity, currentSpeed, deltaTime);
+                Vector3 frictionVelocity = ReduceByFriction(previousMotion.ActualWalk, previousMotion.WalkSpeed, deltaTime);
                 return AccelerateVelocity(frictionVelocity, wishDirection, targetSpeed, groundSettings.GroundAcceleration, deltaTime);
             }
 
-            Vector3 airVelocity = AccelerateVelocity(currentVelocity, wishDirection, airSettings.AirPushLimit, airSettings.AirAcceleration, deltaTime);
+            Vector3 airVelocity = AccelerateVelocity(previousMotion.ActualWalk, wishDirection, airSettings.AirPushLimit, airSettings.AirAcceleration, deltaTime);
             return Vector3.ClampMagnitude(airVelocity, airSettings.AirSpeedLimit);
         }
 

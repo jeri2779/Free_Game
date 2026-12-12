@@ -2,53 +2,72 @@ using UnityEngine.LowLevel;
 
 namespace Player
 {
-    // 이동이 끝나면 마지막 자세까지 보간한 뒤 두 콜백을 모두 해제합니다.
+    // 비활성 상태에서는 입력이나 이전 프레임의 콜백이 실행을 재개할 수 없습니다.
     public sealed class LoopController
     {
+        private enum LoopPhase
+        {
+            Disabled,
+            Idle,
+            Moving,
+            Blending
+        }
+
         private readonly LoopCalc loopCalc;
-        private bool isRunning;
-        private bool isBlending;
+        private LoopPhase currentPhase = LoopPhase.Disabled;
 
         public LoopController(PlayerLoopSystem.UpdateFunction tickHandler, PlayerLoopSystem.UpdateFunction frameHandler)
         {
             loopCalc = new LoopCalc(tickHandler, frameHandler);
         }
 
+        public void EnableLoop()
+        {
+            currentPhase = LoopPhase.Idle;
+            StartLoops();
+        }
+
+        public void DisableLoop()
+        {
+            RemoveLoops();
+            currentPhase = LoopPhase.Disabled;
+        }
+
         public void StartLoops()
         {
-            if (isRunning)
+            if (currentPhase != LoopPhase.Idle && currentPhase != LoopPhase.Blending)
             {
                 return;
             }
 
             PlayerLoop.SetPlayerLoop(loopCalc.GetTickLoop(PlayerLoop.GetCurrentPlayerLoop()));
-            isRunning = true;
-            isBlending = false;
+            currentPhase = LoopPhase.Moving;
         }
 
         public void FinishTick(bool shouldRunMove)
         {
-            if (isRunning && !shouldRunMove)
+            if (currentPhase == LoopPhase.Moving && !shouldRunMove)
             {
                 PlayerLoop.SetPlayerLoop(loopCalc.GetFrameLoop(PlayerLoop.GetCurrentPlayerLoop()));
-                isRunning = false;
-                isBlending = true;
+                currentPhase = LoopPhase.Blending;
             }
         }
 
         public void FinishFrame(bool isBlendDone)
         {
-            if (isBlending && isBlendDone)
+            if (currentPhase == LoopPhase.Blending && isBlendDone)
             {
-                StopLoops();
+                RemoveLoops();
+                currentPhase = LoopPhase.Idle;
             }
         }
 
-        public void StopLoops()
+        private void RemoveLoops()
         {
-            PlayerLoop.SetPlayerLoop(loopCalc.GetIdleLoop(PlayerLoop.GetCurrentPlayerLoop()));
-            isRunning = false;
-            isBlending = false;
+            if (currentPhase == LoopPhase.Moving || currentPhase == LoopPhase.Blending)
+            {
+                PlayerLoop.SetPlayerLoop(loopCalc.GetIdleLoop(PlayerLoop.GetCurrentPlayerLoop()));
+            }
         }
     }
 }

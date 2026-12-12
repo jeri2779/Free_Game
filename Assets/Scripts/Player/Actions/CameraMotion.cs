@@ -11,6 +11,7 @@ namespace Player
         private readonly Transform eyeTransform;
         private readonly Vector3 standingEye;
         private readonly float farScale;
+        private readonly float cameraTime;
         private bool wasSprinting;
 
         public CameraMotion(CinemachineOrbitalFollow cameraOrbit, Transform eyeTransform, SprintSettings sprintSettings)
@@ -19,21 +20,32 @@ namespace Player
             this.eyeTransform = eyeTransform;
             standingEye = eyeTransform.localPosition;
             farScale = sprintSettings.CameraScale;
+            cameraTime = sprintSettings.CameraTime;
+        }
+
+        public void EnableCamera()
+        {
             cameraOrbit.RadialAxis.Range = new Vector2(NormalScale, farScale);
             cameraOrbit.RadialAxis.Recentering.Enabled = true;
             cameraOrbit.RadialAxis.Recentering.Wait = 0f;
-            cameraOrbit.RadialAxis.Recentering.Time = sprintSettings.CameraTime;
+            cameraOrbit.RadialAxis.Recentering.Time = cameraTime;
+            ResetDistance();
+        }
+
+        public void ResetDistance()
+        {
+            wasSprinting = false;
             cameraOrbit.RadialAxis.Center = NormalScale;
         }
 
-        public void UpdateCamera(CrouchController crouchController, MotionController motionController)
+        public void UpdateCamera(bool isPoseChanged, Vector3 topShift, MotionResult motionResult)
         {
-            if (crouchController.IsPoseChanged)
+            if (isPoseChanged)
             {
-                eyeTransform.localPosition = standingEye + crouchController.TopShift;
+                eyeTransform.localPosition = standingEye + topShift;
             }
 
-            bool useFarDistance = motionController.IsSprinting && motionController.IsWalking;
+            bool useFarDistance = motionResult.IsSprinting && motionResult.IsWalking;
             if (useFarDistance != wasSprinting)
             {
                 cameraOrbit.RadialAxis.Center = GetDistance(useFarDistance);

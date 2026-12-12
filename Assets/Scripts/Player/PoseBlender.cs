@@ -16,12 +16,12 @@ namespace Player
 
         public bool IsBlendDone { get; private set; }
 
-        public PoseBlender(Transform rootTransform, Transform bodyTransform, Transform eyeTransform, Transform smoothTarget)
+        public PoseBlender(Transform rootTransform, ViewRig viewRig)
         {
             this.rootTransform = rootTransform;
-            this.bodyTransform = bodyTransform;
-            this.eyeTransform = eyeTransform;
-            this.smoothTarget = smoothTarget;
+            bodyTransform = viewRig.BodyTransform;
+            eyeTransform = viewRig.EyeTransform;
+            smoothTarget = viewRig.SmoothTarget;
             bodyOffset = bodyTransform.localPosition;
         }
 
@@ -31,17 +31,17 @@ namespace Player
             return new MovePose(bodyPosition, rootTransform.rotation, modelScale, eyeTransform.position);
         }
 
-        public void StorePose(MovePose nextPose)
+        public void StorePose(MovePose nextPose, double tickTime)
         {
             previousPose = currentPose;
             currentPose = nextPose;
-            lastTick = Time.fixedTimeAsDouble;
+            lastTick = tickTime;
             IsBlendDone = false;
         }
 
         public void ResetPose(MovePose nextPose, bool isThirdView)
         {
-            StorePose(nextPose);
+            StorePose(nextPose, Time.fixedTimeAsDouble);
             previousPose = nextPose;
             ApplyPose(nextPose, isThirdView);
             IsBlendDone = true;
