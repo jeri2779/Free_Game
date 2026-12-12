@@ -1,48 +1,77 @@
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Player
 {
-    // 시점 전환에 필요한 카메라 우선순위와 회전 축을 적용합니다.
-    public class ViewController
+    public sealed class ViewController
     {
-        // 3인칭 카메라(우선순위 0)보다 앞서 화면을 맡게 하는 1인칭 카메라 우선순위
         private const int FrontPriority = 1;
-        // 3인칭 카메라(우선순위 0)에게 화면을 넘기는 1인칭 카메라 우선순위
         private const int BackPriority = -1;
-        private readonly CinemachineCamera firstCamera;
-        private readonly CinemachineCamera thirdCamera;
-        private readonly CinemachineOrbitalFollow cameraOrbit;
+        private const float BackDistance = 5f;
+        private readonly ViewRig viewRig;
         private readonly CinemachinePanTilt firstPan;
 
-        // 두 카메라와 각 카메라의 좌우 회전 축을 받아 둡니다.
-        public ViewController(CinemachineCamera firstCamera, CinemachineCamera thirdCamera, CinemachineOrbitalFollow cameraOrbit, CinemachinePanTilt firstPan)
+        public bool IsFirstView { get; private set; }
+
+        public float LookYaw
         {
-            this.firstCamera = firstCamera;
-            this.thirdCamera = thirdCamera;
-            this.cameraOrbit = cameraOrbit;
-            this.firstPan = firstPan;
+            get
+            {
+                if (IsFirstView)
+                {
+                    return firstPan.PanAxis.Value;
+                }
+
+                return viewRig.CameraOrbit.HorizontalAxis.Value;
+            }
         }
 
-        // 좌우 각도를 이어받은 1인칭 카메라가 화면을 맡게 합니다.
-        public void ShowFirstView(float lookYaw)
+        public ViewController(ViewRig viewRig)
         {
-            firstPan.PanAxis.Value = lookYaw;
-            firstCamera.Priority = FrontPriority;
+            this.viewRig = viewRig;
+            firstPan = viewRig.FirstCamera.GetComponent<CinemachinePanTilt>();
         }
 
-        // 3인칭 카메라가 이어받을 위치와 회전을 적용합니다.
-        public void ShowThirdView(Vector3 orbitStart, Quaternion orbitLook, float lookYaw)
+        public void StartView()
         {
-            thirdCamera.ForceCameraPosition(orbitStart, orbitLook);
-            cameraOrbit.HorizontalAxis.Value = lookYaw;
-            ShowStartView();
+            viewRig.FirstGain.ApplyGain(viewRig.FirstCamera);
+            viewRig.ThirdGain.ApplyGain(viewRig.ThirdCamera);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
         }
 
-        // 3인칭 카메라가 화면을 맡게 합니다.
-        public void ShowStartView()
+        public void ChangeView(float lookYaw)
         {
-            firstCamera.Priority = BackPriority;
+            IsFirstView = !IsFirstView;
+            if (IsFirstView)
+            {
+                firstPan.PanAxis.Value = lookYaw;
+            }
+            else
+            {
+                Vector3 viewForward = viewRig.CameraTransform.forward;
+                Vector3 orbitStart = viewRig.EyeTransform.position - viewForward * BackDistance;
+                viewRig.ThirdCamera.ForceCameraPosition(orbitStart, Quaternion.LookRotation(viewForward));
+                viewRig.CameraOrbit.HorizontalAxis.Value = lookYaw;
+                viewRig.BodyTransform.localRotation = Quaternion.identity;
+            }
+
+            ApplyView();
+        }
+
+        public void ApplyView()
+        {
+            viewRig.BodyFollow.constraintActive = IsFirstView;
+            if (IsFirstView)
+            {
+                viewRig.FirstCamera.Priority = FrontPriority;
+                viewRig.BodyRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                return;
+            }
+
+            viewRig.FirstCamera.Priority = BackPriority;
+            viewRig.BodyRenderer.shadowCastingMode = ShadowCastingMode.On;
         }
     }
 }

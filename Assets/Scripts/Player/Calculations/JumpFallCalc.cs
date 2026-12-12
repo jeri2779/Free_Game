@@ -8,14 +8,22 @@ namespace Player
         // 점프 시작 속도 공식 v = √(2·g·h) 의 2
         private const float JumpFormulaFactor = 2f;
 
+        private readonly JumpSettings jumpSettings;
         private readonly GravitySettings gravitySettings;
         private readonly float jumpStartVelocity;
 
         // 중력·점프 설정을 받아 점프 시작 속도를 한 번만 계산해 둔다
         public JumpFallCalc(JumpSettings jumpSettings, GravitySettings gravitySettings)
         {
+            this.jumpSettings = jumpSettings;
             this.gravitySettings = gravitySettings;
             jumpStartVelocity = Mathf.Sqrt(JumpFormulaFactor * -gravitySettings.GravityAcceleration * jumpSettings.JumpHeight);
+        }
+
+        public bool CanJump(MoveStep moveStep, double? pressTime)
+        {
+            return moveStep.WasGrounded && pressTime.HasValue
+                && moveStep.CurrentTime - pressTime.Value <= jumpSettings.JumpBufferTime;
         }
 
         // 땅 이동 여부·점프 시작 여부·중력으로 다음 점프·떨어짐 속도를 계산한다

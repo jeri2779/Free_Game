@@ -16,12 +16,14 @@ namespace Player
         private readonly Vector3 topOffset;
         private readonly Vector3 heightGap;
 
-        // 서 있는 캐릭터 크기와 앉기 설정을 받아 바뀌지 않는 값을 한 번만 계산해 둔다
-        public SizeCalc(float standHeight, Vector3 standCenter, float bodyRadius, Vector3 standScale, CrouchSettings crouchSettings)
+        public Vector3 StandScale => standScale;
+
+        public SizeCalc(CharacterController playerBody, Vector3 modelScale, CrouchSettings crouchSettings)
         {
-            this.standHeight = standHeight;
-            this.standCenter = standCenter;
-            this.standScale = standScale;
+            standHeight = playerBody.height;
+            standCenter = playerBody.center;
+            standScale = modelScale;
+            float bodyRadius = playerBody.radius;
             crouchHeight = crouchSettings.CrouchHeight;
             bottomOffset = standCenter + Vector3.down * (standHeight / HalfDivisor - bodyRadius);
             topOffset = standCenter + Vector3.up * (standHeight / HalfDivisor - bodyRadius);
@@ -31,7 +33,12 @@ namespace Player
         // 앉았으면 앉은 키, 아니면 서 있는 키를 캐릭터 높이로 계산한다
         public float GetHeight(bool isCrouched)
         {
-            return isCrouched ? crouchHeight : standHeight;
+            if (isCrouched)
+            {
+                return crouchHeight;
+            }
+
+            return standHeight;
         }
 
         // 발 위치가 그대로 있도록 캐릭터 높이에 맞춘 캐릭터 중심을 계산한다
@@ -49,7 +56,12 @@ namespace Player
         // 일어서면 일어설 때 옮길 거리 그대로, 앉으면 그 반대 방향으로 캐릭터를 옮길 거리를 계산한다 (땅에서는 0)
         public Vector3 GetPoseShift(bool isCrouched, Vector3 standShift)
         {
-            return isCrouched ? -standShift : standShift;
+            if (isCrouched)
+            {
+                return -standShift;
+            }
+
+            return standShift;
         }
 
         // 발 위치는 그대로 두고 키만 바꿨을 때 캐릭터 판정 윗면이 움직인 거리를 계산한다 (서 있으면 0)
@@ -61,7 +73,12 @@ namespace Player
         // 지금 일어선다면 캐릭터가 옮겨질 거리를 계산한다 (땅에서는 0, 공중에서는 다리를 편 만큼 아래)
         public Vector3 GetStandShift(bool isGrounded)
         {
-            return isGrounded ? Vector3.zero : -heightGap;
+            if (isGrounded)
+            {
+                return Vector3.zero;
+            }
+
+            return -heightGap;
         }
 
         // 일어선 캐릭터 판정의 아래쪽 구 중심 위치를 계산한다

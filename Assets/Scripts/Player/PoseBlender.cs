@@ -2,61 +2,78 @@ using UnityEngine;
 
 namespace Player
 {
-    // 같은 계산 결과와 보간 비율로 보이는 모델과 카메라 추적점을 갱신합니다.
-    public class PoseBlender
+    // 두 이동 결과 사이에서 모델과 카메라 추적점을 같은 비율로 보간합니다.
+    public sealed class PoseBlender
     {
-        private readonly PoseState poseState;
-        private readonly BlendCalc blendCalc;
-        private readonly PoseController poseController;
-        private readonly TimeReader timeReader;
+        private readonly Transform rootTransform;
+        private readonly Transform bodyTransform;
+        private readonly Transform eyeTransform;
+        private readonly Transform smoothTarget;
+        private readonly Vector3 bodyOffset;
+        private MovePose previousPose;
+        private MovePose currentPose;
+        private double lastTick;
 
         public bool IsBlendDone { get; private set; }
 
-        public PoseBlender(Transform bodyTransform, Transform smoothTarget)
+        public PoseBlender(Transform rootTransform, ViewRig viewRig)
         {
-            poseState = new PoseState();
-            blendCalc = new BlendCalc();
-            poseController = new PoseController(bodyTransform, smoothTarget);
-            timeReader = new TimeReader();
+            this.rootTransform = rootTransform;
+            bodyTransform = viewRig.BodyTransform;
+            eyeTransform = viewRig.EyeTransform;
+            smoothTarget = viewRig.SmoothTarget;
+            bodyOffset = bodyTransform.localPosition;
         }
 
-        public void StorePose(MovePose currentPose)
+        public MovePose ReadPose(Vector3 modelScale)
         {
-            double tickTime = timeReader.ReadFixedTime();
-            poseState.StorePose(currentPose, tickTime);
+            Vector3 bodyPosition = rootTransform.TransformPoint(bodyOffset);
+            return new MovePose(bodyPosition, rootTransform.rotation, modelScale, eyeTransform.position);
+        }
+
+        public void StorePose(MovePose nextPose, double tickTime)
+        {
+            previousPose = currentPose;
+            currentPose = nextPose;
+            lastTick = tickTime;
             IsBlendDone = false;
         }
 
-        public void ResetPose(MovePose currentPose, bool isThirdView)
+        public void ResetPose(MovePose nextPose, bool isThirdView)
         {
-            double tickTime = timeReader.ReadFixedTime();
-            poseState.ResetPose(currentPose, tickTime);
-            ApplyPose(currentPose, isThirdView);
+            StorePose(nextPose, Time.fixedTimeAsDouble);
+            previousPose = nextPose;
+            ApplyPose(nextPose, isThirdView);
             IsBlendDone = true;
         }
 
         public void UpdatePose(bool isThirdView)
         {
-            double frameTime = timeReader.ReadFrameTime();
-            float tickLength = timeReader.ReadFixedStep();
-            float blendRate = blendCalc.GetBlendRate(frameTime, poseState.LastTickTime, tickLength);
-            MovePose previousPose = poseState.PreviousPose;
-            MovePose currentPose = poseState.CurrentPose;
-            Vector3 bodyPosition = blendCalc.BlendPosition(previousPose.BodyPosition, currentPose.BodyPosition, blendRate);
-            Quaternion bodyRotation = blendCalc.BlendRotation(previousPose.BodyRotation, currentPose.BodyRotation, blendRate);
-            Vector3 bodyScale = blendCalc.BlendPosition(previousPose.BodyScale, currentPose.BodyScale, blendRate);
-            Vector3 eyePosition = blendCalc.BlendPosition(previousPose.EyePosition, currentPose.EyePosition, blendRate);
-            var displayPose = new MovePose(bodyPosition, bodyRotation, bodyScale, eyePosition);
-            ApplyPose(displayPose, isThirdView);
+            double elapsedTime = Time.timeAsDouble - lastTick;
+            float blendRate = Mathf.Clamp01((float)(elapsedTime / Time.fixedDeltaTime));
+            ApplyPose(GetPose(blendRate), isThirdView);
             IsBlendDone = blendRate >= 1f;
+        }
+
+        private MovePose GetPose(float blendRate)
+        {
+            return new MovePose(
+                Vector3.Lerp(previousPose.BodyPosition, currentPose.BodyPosition, blendRate),
+                Quaternion.Slerp(previousPose.BodyRotation, currentPose.BodyRotation, blendRate),
+                Vector3.Lerp(previousPose.BodyScale, currentPose.BodyScale, blendRate),
+                Vector3.Lerp(previousPose.EyePosition, currentPose.EyePosition, blendRate));
         }
 
         private void ApplyPose(MovePose displayPose, bool isThirdView)
         {
-            poseController.ApplyBody(displayPose.BodyPosition);
-            poseController.ApplyRotation(displayPose.BodyRotation, isThirdView);
-            poseController.ApplyScale(displayPose.BodyScale);
-            poseController.ApplyEye(displayPose.EyePosition);
+            bodyTransform.position = displayPose.BodyPosition;
+            if (isThirdView)
+            {
+                bodyTransform.rotation = displayPose.BodyRotation;
+            }
+
+            bodyTransform.localScale = displayPose.BodyScale;
+            smoothTarget.position = displayPose.EyePosition;
         }
     }
 }
