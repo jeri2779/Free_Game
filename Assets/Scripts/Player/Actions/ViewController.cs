@@ -33,6 +33,14 @@ namespace Player
             firstPan = viewRig.FirstCamera.GetComponent<CinemachinePanTilt>();
         }
 
+        public void StartView()
+        {
+            viewRig.FirstGain.ApplyGain(viewRig.FirstCamera);
+            viewRig.ThirdGain.ApplyGain(viewRig.ThirdCamera);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
         public void ChangeView(float lookYaw)
         {
             IsFirstView = !IsFirstView;

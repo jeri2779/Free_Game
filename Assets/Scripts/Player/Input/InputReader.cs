@@ -1,27 +1,30 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Serialization;
 
 namespace Player
 {
     // 누르고 있는 키와 한 번만 사용할 점프 입력을 구분합니다.
-    public class InputReader : MonoBehaviour
+    [Serializable]
+    public sealed class InputReader
     {
-        [FormerlySerializedAs("moveActionReference")] [SerializeField] private InputActionReference moveAction;
-        [FormerlySerializedAs("jumpActionReference")] [SerializeField] private InputActionReference jumpAction;
+        [SerializeField] private InputActionReference moveAction;
+        [SerializeField] private InputActionReference jumpAction;
         [SerializeField] private InputActionReference sprintAction;
         [SerializeField] private InputActionReference crouchAction;
         [SerializeField] private InputActionReference viewAction;
 
-        public event Action InputChanged;
-        public event Action ViewToggled;
+        private Action inputChanged;
+        private Action viewToggled;
+        private bool inputEnabled = true;
 
         public InputState CurrentInput { get; private set; }
+        public bool IsListening => inputEnabled && inputChanged != null;
 
-        // 액션 알림에 전달 함수를 연결하고 액션을 켠다
-        private void OnEnable()
+        internal void ConnectInput(Action onInput, Action onView)
         {
+            inputChanged = onInput;
+            viewToggled = onView;
             moveAction.action.performed += SendMove;
             moveAction.action.canceled += SendMove;
             jumpAction.action.performed += SendJump;
@@ -38,8 +41,8 @@ namespace Player
             RefreshInput();
         }
 
-        // 액션 알림에서 전달 함수를 떼어 낸다
-        private void OnDisable()
+        // 다른 기능도 쓰는 액션은 끄지 않고 이 플레이어의 연결만 해제합니다.
+        internal void DisconnectInput()
         {
             moveAction.action.performed -= SendMove;
             moveAction.action.canceled -= SendMove;
@@ -49,25 +52,32 @@ namespace Player
             crouchAction.action.performed -= SendCrouch;
             crouchAction.action.canceled -= SendCrouch;
             viewAction.action.performed -= SendView;
-            ClearInput();
-            InputChanged?.Invoke();
+            inputChanged = null;
+            viewToggled = null;
+            CurrentInput = default;
+        }
+
+        internal void SetInputEnabled(bool isEnabled)
+        {
+            if (inputEnabled == isEnabled)
+            {
+                return;
+            }
+
+            inputEnabled = isEnabled;
+            RefreshInput();
+            inputChanged?.Invoke();
         }
 
         // 다시 켤 때 누르고 있는 키만 읽습니다. 점프와 시점 전환은 새 입력이 필요합니다.
-        internal void RefreshInput()
+        private void RefreshInput()
         {
-            ClearInput();
-            if (isActiveAndEnabled)
+            CurrentInput = default;
+            if (IsListening)
             {
                 CurrentInput = new InputState(moveAction.action.ReadValue<Vector2>(),
                     sprintAction.action.IsPressed(), crouchAction.action.IsPressed(), null);
-                InputChanged?.Invoke();
             }
-        }
-
-        internal void ClearInput()
-        {
-            CurrentInput = default;
         }
 
         internal void ConsumeJump(bool startedJump)
@@ -85,10 +95,10 @@ namespace Player
 
         private void ApplyInput(InputState nextInput)
         {
-            if (isActiveAndEnabled)
+            if (IsListening)
             {
                 CurrentInput = nextInput;
-                InputChanged?.Invoke();
+                inputChanged();
             }
         }
 
@@ -114,7 +124,7 @@ namespace Player
 
         private void SendView(InputAction.CallbackContext callbackContext)
         {
-            ViewToggled?.Invoke();
+            viewToggled?.Invoke();
         }
     }
 }

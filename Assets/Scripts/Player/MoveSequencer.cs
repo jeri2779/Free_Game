@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Player
 {
@@ -11,7 +10,7 @@ namespace Player
         [SerializeField] private ViewRig viewRig;
         [SerializeField] private AnimSettings animSettings;
         [SerializeField] private SolidSettings solidSettings;
-        [FormerlySerializedAs("playerInputReader")] [SerializeField] private InputReader inputReader;
+        [SerializeField] private InputReader inputReader;
         [SerializeField] private Animator bodyAnimator;
 
         private CharacterController playerBody;
@@ -42,51 +41,39 @@ namespace Player
             loopController = new LoopController(RunMove, UpdateVisuals);
         }
 
+        private void Start()
+        {
+            viewController.StartView();
+        }
+
         private void OnEnable()
         {
             viewController.ApplyView();
             cameraMotion.EnableCamera();
             motionAnimator.EnableAnimation();
             ResetDisplay();
-            inputReader.RefreshInput();
-            inputReader.InputChanged += loopController.StartLoops;
-            inputReader.ViewToggled += ChangeView;
+            inputReader.ConnectInput(loopController.StartLoops, ChangeView);
             loopController.EnableLoop();
         }
 
         private void OnDisable()
         {
-            inputReader.InputChanged -= loopController.StartLoops;
-            inputReader.ViewToggled -= ChangeView;
+            inputReader.DisconnectInput();
             loopController.DisableLoop();
-            inputReader.ClearInput();
             motionController.ResetMovement();
             cameraMotion.ResetDistance();
             motionAnimator.StopWalking();
         }
 
-        // 외부에서 전달한 입력도 키보드와 같은 활성화 규칙을 따릅니다.
-        private InputReader ActiveInput
-        {
-            get
-            {
-                if (isActiveAndEnabled && inputReader.isActiveAndEnabled)
-                {
-                    return inputReader;
-                }
-
-                return null;
-            }
-        }
-
-        public void StoreMove(Vector2 moveInput) => ActiveInput?.StoreMove(moveInput);
-        public void StoreSprint(bool isHeld) => ActiveInput?.StoreSprint(isHeld);
-        public void StoreCrouch(bool isHeld) => ActiveInput?.StoreCrouch(isHeld);
-        public void PressJump() => ActiveInput?.PressJump();
+        public void SetInputEnabled(bool isEnabled) => inputReader.SetInputEnabled(isEnabled);
+        public void StoreMove(Vector2 moveInput) => inputReader.StoreMove(moveInput);
+        public void StoreSprint(bool isHeld) => inputReader.StoreSprint(isHeld);
+        public void StoreCrouch(bool isHeld) => inputReader.StoreCrouch(isHeld);
+        public void PressJump() => inputReader.PressJump();
 
         public void ChangeView()
         {
-            if (ActiveInput == null)
+            if (!inputReader.IsListening)
             {
                 return;
             }

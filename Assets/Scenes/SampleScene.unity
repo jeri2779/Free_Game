@@ -603,7 +603,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1276372096}
-  - component: {fileID: 1276372099}
   - component: {fileID: 1276372098}
   - component: {fileID: 1276372103}
   m_Layer: 6
@@ -641,7 +640,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fec6feb473c26bf4089af00067794589, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerMovementExecutor
+  m_EditorClassIdentifier: Assembly-CSharp::Player.MoveSequencer
   motionSettings:
     groundSettings: {fileID: 11400000, guid: effd3eb4765f6fa458f2f4780d9f3315, type: 2}
     airSettings: {fileID: 11400000, guid: 97823cc867a17ee449614e29cf79acbd, type: 2}
@@ -656,31 +655,27 @@ MonoBehaviour:
     cameraOrbit: {fileID: 1530319321}
     firstCamera: {fileID: 1411285028}
     thirdCamera: {fileID: 1530319322}
+    firstGain:
+      lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
+      yawAxisName: Look X (Pan)
+      pitchAxisName: Look Y (Tilt)
+    thirdGain:
+      lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
+      yawAxisName: Look Orbit X
+      pitchAxisName: Look Orbit Y
     bodyRenderer: {fileID: 2099861407}
     bodyFollow: {fileID: 894961788}
     smoothTarget: {fileID: 887281041}
     eyeTransform: {fileID: 287321986}
   animSettings: {fileID: 11400000, guid: 0da7aba6c5c35dd46ad26f905dae947c, type: 2}
   solidSettings: {fileID: 11400000, guid: 85ebb465a3a61514b8b1946e99546135, type: 2}
-  inputReader: {fileID: 1276372099}
+  inputReader:
+    moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    jumpAction: {fileID: -2099379676528639254, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    sprintAction: {fileID: 7983440169816151513, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    crouchAction: {fileID: 5064262545289094806, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    viewAction: {fileID: -7718166675802405514, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   bodyAnimator: {fileID: 1989603699}
---- !u!114 &1276372099
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1276372095}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8f131dc6fdf307d4190bffe88f90ecd0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerInputReader
-  moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  jumpAction: {fileID: -2099379676528639254, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  sprintAction: {fileID: 7983440169816151513, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  crouchAction: {fileID: 5064262545289094806, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  viewAction: {fileID: -7718166675802405514, guid: 052faaac586de48259a63d0c4782560b, type: 3}
 --- !u!143 &1276372103
 CharacterController:
   m_ObjectHideFlags: 0
@@ -832,7 +827,6 @@ GameObject:
   - component: {fileID: 1411285027}
   - component: {fileID: 1411285026}
   - component: {fileID: 1411285025}
-  - component: {fileID: 1411285024}
   m_Layer: 0
   m_Name: FirstViewCamera
   m_TagString: Untagged
@@ -840,21 +834,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1411285024
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1411285023}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9495ae783dfc4c4ab8d98f4b6ad86db, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CameraControl.GainSetup
-  lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
-  yawAxisName: Look X (Pan)
-  pitchAxisName: Look Y (Tilt)
 --- !u!114 &1411285025
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1014,7 +993,6 @@ GameObject:
   - component: {fileID: 1530319321}
   - component: {fileID: 1530319320}
   - component: {fileID: 1530319319}
-  - component: {fileID: 1530319324}
   m_Layer: 0
   m_Name: PlayerFollowCamera
   m_TagString: Untagged
@@ -1224,65 +1202,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1530319324
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1530319318}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9495ae783dfc4c4ab8d98f4b6ad86db, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CameraLookSensitivityApplier
-  lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
-  yawAxisName: Look Orbit X
-  pitchAxisName: Look Orbit Y
---- !u!1 &1593816584
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1593816586}
-  - component: {fileID: 1593816585}
-  m_Layer: 0
-  m_Name: CursorLock
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1593816585
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1593816584}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a1b486aac981264448776bd8870ea8e5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CursorControl.CursorLock
---- !u!4 &1593816586
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1593816584}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!134 &1598804135
 PhysicsMaterial:
   m_ObjectHideFlags: 0
@@ -1409,6 +1328,5 @@ SceneRoots:
   - {fileID: 1615270795}
   - {fileID: 1276372096}
   - {fileID: 1530319323}
-  - {fileID: 1593816586}
   - {fileID: 1411285029}
   - {fileID: 887281041}
