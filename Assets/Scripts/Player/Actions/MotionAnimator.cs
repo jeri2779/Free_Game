@@ -22,20 +22,34 @@ namespace Player
 
         private readonly Animator bodyAnimator;
 
-        // 파라미터를 넣을 캐릭터 모델의 애니메이터를 받아 둔다
-        public MotionAnimator(Animator bodyAnimator)
+        private readonly AnimCalc animCalc;
+        private readonly GroundState groundState = new GroundState();
+
+        public MotionAnimator(Animator bodyAnimator, AnimSettings animSettings)
         {
             this.bodyAnimator = bodyAnimator;
+            animCalc = new AnimCalc(animSettings);
+            ApplySetup();
+        }
+
+        public void UpdateAnimation(float moveSpeed, float verticalSpeed, bool isGrounded, double currentTime)
+        {
+            double groundTime = animCalc.GetGroundTime(isGrounded, currentTime, groundState.LastGroundTime);
+            float playRate = animCalc.GetPlayRate(moveSpeed);
+            bool isRising = animCalc.IsRising(verticalSpeed);
+            bool isFreeFall = animCalc.IsFreeFalling(currentTime, groundTime);
+            ApplyAnimation(moveSpeed, playRate, isRising, isGrounded, isFreeFall);
+            groundState.StoreGroundTime(groundTime);
         }
 
         // 발소리·착지 이벤트를 받을 곳이 없으니 그림 속 이벤트 호출을 끈다
-        public void ApplySetup()
+        private void ApplySetup()
         {
             bodyAnimator.fireEvents = false;
         }
 
         // 계산된 값들을 애니메이터 파라미터에 넣는다
-        public void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
+        private void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
         {
             bodyAnimator.SetFloat(SpeedHash, moveSpeed);
             bodyAnimator.SetFloat(MotionSpeedHash, playRate);

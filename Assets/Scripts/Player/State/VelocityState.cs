@@ -14,11 +14,15 @@ namespace Player
         // 보관 중인 떨어짐 속도(위아래 방향, 점프 포함)를 돌려준다
         public float VerticalSpeed { get; private set; }
 
-        // 이번 FixedUpdate의 걷기 속도·걷기 속도 크기·떨어짐 속도를 보관한다
-        public void StoreVelocity(Vector3 walkVelocity, float walkSpeed, float verticalSpeed)
+        // 이번 FixedUpdate의 걷기 속도·걷기 속도 크기를 보관한다
+        public void StoreWalk(Vector3 walkVelocity, float walkSpeed)
         {
             WalkVelocity = walkVelocity;
             WalkSpeed = walkSpeed;
+        }
+
+        public void StoreVertical(float verticalSpeed)
+        {
             VerticalSpeed = verticalSpeed;
         }
     }

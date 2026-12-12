@@ -10,10 +10,21 @@ namespace Player
 
         private readonly Transform rootTransform;
 
-        // 돌릴 캐릭터 오브젝트를 받아 둔다
-        public BodyRotation(Transform rootTransform)
+        private readonly TurnCalc turnCalc;
+
+        public BodyRotation(Transform rootTransform, TurnSettings turnSettings)
         {
             this.rootTransform = rootTransform;
+            turnCalc = new TurnCalc(turnSettings);
+        }
+
+        public void UpdateTurn(bool isFirstView, Vector3 wishDirection, float currentYaw, float lookYaw, float deltaTime)
+        {
+            bool shouldTurn = turnCalc.ShouldTurn(isFirstView, wishDirection);
+            float targetYaw = turnCalc.GetTargetYaw(wishDirection);
+            float nextYaw = turnCalc.GetNextYaw(currentYaw, targetYaw, deltaTime);
+            float bodyYaw = turnCalc.GetBodyYaw(isFirstView, lookYaw, nextYaw);
+            ApplyTurn(shouldTurn, bodyYaw);
         }
 
         // 캐릭터 오브젝트가 계산된 좌우 각도를 바라보게 한다
@@ -23,7 +34,7 @@ namespace Player
         }
 
         // 회전이 필요한 이동에서만 계산된 각도를 적용합니다.
-        public void ApplyTurn(bool isTurning, float yaw)
+        private void ApplyTurn(bool isTurning, float yaw)
         {
             if (isTurning)
             {

@@ -16,16 +16,30 @@ namespace Player
         private readonly Transform eyeTransform;
         private readonly float farScale;
 
-        // 거리 배율을 바꿀 카메라 궤도, 카메라가 따라가는 눈 기준점, 질주 때 거리 배율을 받아 둔다
-        public CameraMotion(CinemachineOrbitalFollow cameraOrbit, Transform eyeTransform, float farScale)
+        private readonly CameraCalc cameraCalc;
+        private readonly DistanceState distanceState = new DistanceState();
+
+        public CameraMotion(CinemachineOrbitalFollow cameraOrbit, Transform eyeTransform, SprintSettings sprintSettings)
         {
             this.cameraOrbit = cameraOrbit;
             this.eyeTransform = eyeTransform;
-            this.farScale = farScale;
+            farScale = sprintSettings.CameraScale;
+            cameraCalc = new CameraCalc(eyeTransform.localPosition);
+            ApplySetup(sprintSettings.CameraTime);
+            ResetDistance();
+        }
+
+        public void UpdateCamera(bool isPoseChanged, Vector3 topShift, bool isSprinting, Vector3 actualWalk)
+        {
+            Vector3 eyePosition = cameraCalc.GetEyePosition(topShift);
+            ApplyEye(isPoseChanged, eyePosition);
+            bool useFarDistance = cameraCalc.UseFarDistance(isSprinting, actualWalk);
+            ApplyRange(useFarDistance, distanceState.UseFarDistance);
+            distanceState.StoreDistance(useFarDistance);
         }
 
         // 계산된 눈 위치를 카메라가 따라가는 기준점에 적용한다
-        public void ApplyEye(bool isPoseChanged, Vector3 eyePosition)
+        private void ApplyEye(bool isPoseChanged, Vector3 eyePosition)
         {
             if (isPoseChanged)
             {
@@ -34,7 +48,7 @@ namespace Player
         }
 
         // 거리 배율의 범위와, 목표 배율로 옮겨 가는 시간을 카메라 궤도에 넣는다
-        public void ApplySetup(float cameraTime)
+        private void ApplySetup(float cameraTime)
         {
             cameraOrbit.RadialAxis.Range = new Vector2(NormalScale, farScale);
             cameraOrbit.RadialAxis.Recentering.Enabled = true;
@@ -43,13 +57,13 @@ namespace Player
         }
 
         // 거리 배율 목표를 평소 배율로 바꿔 카메라가 부드럽게 돌아오게 한다
-        public void ResetDistance()
+        private void ResetDistance()
         {
             cameraOrbit.RadialAxis.Center = NormalScale;
         }
 
         // 거리 상태가 바뀔 때만 카메라의 목표 배율을 적용합니다.
-        public void ApplyRange(bool useFarDistance, bool usedFarDistance)
+        private void ApplyRange(bool useFarDistance, bool usedFarDistance)
         {
             if (useFarDistance != usedFarDistance)
             {

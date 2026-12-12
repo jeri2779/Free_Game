@@ -13,12 +13,6 @@ namespace Player
             this.animSettings = animSettings;
         }
 
-        // 실제로 움직인 걷기 속도의 크기를 그림 섞기 속도로 계산한다
-        public float GetMoveSpeed(Vector3 actualWalk)
-        {
-            return actualWalk.magnitude;
-        }
-
         // 측정한 발 맞춤 배율과, 달리기 그림 기준 속도보다 빠를 때의 배율 중 큰 값을 재생 배율로 계산한다 (발 미끄러짐 방지)
         public float GetPlayRate(float moveSpeed)
         {

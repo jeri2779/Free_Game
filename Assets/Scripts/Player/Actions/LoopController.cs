@@ -8,11 +8,10 @@ namespace Player
         private readonly LoopReader loopReader;
         private readonly LoopCalc loopCalc;
 
-        // 지금 실행 순서를 읽을 담당과 새 실행 순서를 계산할 담당을 받아 둔다
-        public LoopController(LoopReader loopReader, LoopCalc loopCalc)
+        public LoopController(PlayerLoopSystem.UpdateFunction tickHandler, PlayerLoopSystem.UpdateFunction frameHandler)
         {
-            this.loopReader = loopReader;
-            this.loopCalc = loopCalc;
+            loopReader = new LoopReader();
+            loopCalc = new LoopCalc(tickHandler, frameHandler);
         }
 
         // 이동 처리와 카메라 보간 처리를 실행 순서에 넣는다 (이미 들어 있으면 뺀 뒤 다시 넣어 겹치지 않고, 바꾼 순서는 다음 화면부터 쓰인다)
