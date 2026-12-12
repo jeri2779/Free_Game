@@ -2,64 +2,87 @@ using UnityEngine;
 
 namespace Player
 {
-    // 이동과 점프 속도를 계산하고 충돌이 반영된 수평 속도를 다음 이동에 사용합니다.
-    public class MotionController
+    // 이번 이동에 사용한 속도와 실제 충돌 결과를 구분합니다.
+    public sealed class MotionController
     {
-        private readonly JumpBuffer jumpBuffer = new JumpBuffer();
-        private readonly VelocityState velocityState = new VelocityState();
-        private readonly DirectionCalc directionCalc = new DirectionCalc();
-        private readonly TickCalc tickCalc = new TickCalc();
-        private readonly MoveDeltaCalc moveDeltaCalc = new MoveDeltaCalc();
-        private readonly JumpBufferCalc jumpBufferCalc;
-        private readonly JumpFallCalc jumpFallCalc;
-        private readonly MoveCalculator moveCalculator;
-        private readonly SpeedCalc speedCalc;
+        private readonly CharacterController playerBody;
+        private readonly MoveCalculator moveCalc;
+        private readonly JumpFallCalc jumpCalc;
+        private readonly TurnSettings turnSettings;
+        private Vector3 actualWalk;
 
+        public bool IsGrounded => playerBody.isGrounded;
         public bool IsSprinting { get; private set; }
         public bool IsGroundMove { get; private set; }
-        public bool ShouldRunMove { get; private set; }
-        public Vector3 WishDirection { get; private set; }
-        public Vector3 MoveDelta { get; private set; }
-        public float VerticalSpeed => velocityState.VerticalSpeed;
-        public float WalkSpeed => velocityState.WalkSpeed;
-        public Vector3 ActualWalk => velocityState.WalkVelocity;
+        public bool NeedsMovement { get; private set; }
+        public float VerticalSpeed { get; private set; }
+        public float WalkSpeed { get; private set; }
+        public bool IsWalking => actualWalk != Vector3.zero;
 
-        public MotionController(GroundSettings groundSettings, AirSettings airSettings,
-            JumpSettings jumpSettings, GravitySettings gravitySettings,
-            CrouchSettings crouchSettings, SprintSettings sprintSettings)
+        public MotionController(CharacterController playerBody, MoveCalculator moveCalc,
+            JumpFallCalc jumpCalc, TurnSettings turnSettings)
         {
-            jumpBufferCalc = new JumpBufferCalc(jumpSettings);
-            jumpFallCalc = new JumpFallCalc(jumpSettings, gravitySettings);
-            moveCalculator = new MoveCalculator(groundSettings, airSettings);
-            speedCalc = new SpeedCalc(groundSettings, crouchSettings, sprintSettings);
+            this.playerBody = playerBody;
+            this.moveCalc = moveCalc;
+            this.jumpCalc = jumpCalc;
+            this.turnSettings = turnSettings;
         }
 
-        public void PressJump(double pressTime)
+        public void UpdateMovement(InputState inputState, bool isCrouched, bool wasGrounded, ViewController viewController)
         {
-            jumpBuffer.StorePressTime(pressTime);
+            Vector2 moveInput = inputState.MoveInput;
+            float lookYaw = viewController.LookYaw;
+            Vector3 wishDirection = MoveCalculator.GetDirection(moveInput, lookYaw);
+            IsSprinting = inputState.IsSprintHeld && moveInput.y > 0f && !isCrouched;
+            float targetSpeed = moveCalc.GetTargetSpeed(IsSprinting, isCrouched, WalkSpeed);
+            UpdateJump(inputState, wasGrounded);
+            Vector3 walkVelocity = moveCalc.GetWalkVelocity(actualWalk, WalkSpeed, wishDirection,
+                IsGroundMove, targetSpeed, Time.fixedDeltaTime);
+            NeedsMovement = moveInput != Vector2.zero || walkVelocity != Vector3.zero || !IsGroundMove;
+            ApplyMovement(walkVelocity);
+            UpdateTurn(viewController.IsFirstView, wishDirection, lookYaw);
         }
 
-        public void PrepareMove(Vector2 moveInput, bool sprintHeld, bool isGrounded,
-            bool isCrouched, bool waitingStand, float lookYaw, double currentTime, float deltaTime)
+        private void UpdateJump(InputState inputState, bool wasGrounded)
         {
-            IsSprinting = speedCalc.IsSprinting(sprintHeld, moveInput, isCrouched);
-            float targetSpeed = speedCalc.GetTargetSpeed(IsSprinting, isCrouched, WalkSpeed, deltaTime);
-            bool isJumpStarting = jumpBufferCalc.CanStartJump(isGrounded, jumpBuffer.LastPressTime, currentTime);
-            WishDirection = directionCalc.GetDirection(moveInput, lookYaw);
-            IsGroundMove = moveCalculator.CheckGroundMove(isGrounded, isJumpStarting);
-            Vector3 walkVelocity = moveCalculator.GetWalkVelocity(ActualWalk, WalkSpeed, WishDirection,
-                IsGroundMove, targetSpeed, deltaTime);
-            float verticalSpeed = jumpFallCalc.GetFallVelocity(VerticalSpeed, IsGroundMove, isJumpStarting, deltaTime);
-            ShouldRunMove = tickCalc.ShouldRunMove(moveInput, walkVelocity, IsGroundMove, waitingStand);
-            MoveDelta = moveDeltaCalc.GetMoveDelta(walkVelocity, verticalSpeed, deltaTime);
-            velocityState.StoreVertical(verticalSpeed);
-            jumpBuffer.StorePressTime(jumpBufferCalc.GetNextPressTime(isJumpStarting, jumpBuffer.LastPressTime));
+            bool startsJump = jumpCalc.CanJump(wasGrounded, inputState.JumpTime);
+            IsGroundMove = wasGrounded && !startsJump;
+            VerticalSpeed = jumpCalc.GetFallVelocity(VerticalSpeed, IsGroundMove, startsJump, Time.fixedDeltaTime);
+            if (startsJump)
+            {
+                inputState.JumpTime = double.NegativeInfinity;
+            }
         }
 
-        public void RecordMove(Vector3 actualVelocity)
+        private void ApplyMovement(Vector3 walkVelocity)
         {
-            Vector3 actualWalk = moveCalculator.GetActualWalk(actualVelocity);
-            velocityState.StoreWalk(actualWalk, actualWalk.magnitude);
+            Vector3 moveDelta = (walkVelocity + Vector3.up * VerticalSpeed) * Time.fixedDeltaTime;
+            playerBody.Move(moveDelta);
+            // 지면 보정이 속도를 덮어쓰기 전에 기록합니다.
+            actualWalk = Vector3.ProjectOnPlane(playerBody.velocity, Vector3.up);
+            WalkSpeed = actualWalk.magnitude;
+        }
+
+        private void UpdateTurn(bool isFirstView, Vector3 wishDirection, float lookYaw)
+        {
+            if (isFirstView)
+            {
+                FaceView(lookYaw);
+                return;
+            }
+
+            if (wishDirection != Vector3.zero)
+            {
+                float currentYaw = playerBody.transform.eulerAngles.y;
+                float targetYaw = Mathf.Atan2(wishDirection.x, wishDirection.z) * Mathf.Rad2Deg;
+                float blendRate = 1f - Mathf.Exp(-Time.fixedDeltaTime / turnSettings.TurnTime);
+                FaceView(Mathf.LerpAngle(currentYaw, targetYaw, blendRate));
+            }
+        }
+
+        public void FaceView(float lookYaw)
+        {
+            playerBody.transform.rotation = Quaternion.Euler(0f, lookYaw, 0f);
         }
     }
 }

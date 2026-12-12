@@ -13,14 +13,15 @@ namespace CameraControl
         // 이 카메라의 Cinemachine 위아래 축 입력 이름 (궤도 카메라 "Look Orbit Y", Pan Tilt 카메라 "Look Y (Tilt)")
         [SerializeField] private string pitchAxisName = "Look Orbit Y";
 
-        // 시작할 때 감도 읽기 → 계산 → 적용 순서로 담당들을 부른다
+        // Source 감도를 마우스 한 칸당 회전 각도로 바꿉니다.
+        private const float DegreePerCount = 0.022f;
+
         private void Start()
         {
-            var gainCalc = new GainCalc();
-            var inputGain = new InputGain(GetComponent<CinemachineInputAxisController>(), yawAxisName, pitchAxisName);
-            float lookSensitivity = lookSettings.LookSensitivity;
-            inputGain.ApplyYawGain(gainCalc.GetYawGain(lookSensitivity));
-            inputGain.ApplyPitchGain(gainCalc.GetPitchGain(lookSensitivity));
+            var axisController = GetComponent<CinemachineInputAxisController>();
+            float yawGain = lookSettings.LookSensitivity * DegreePerCount;
+            axisController.GetController(yawAxisName).Input.Gain = yawGain;
+            axisController.GetController(pitchAxisName).Input.Gain = -yawGain;
         }
     }
 }

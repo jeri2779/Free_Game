@@ -2,39 +2,53 @@ using UnityEngine.LowLevel;
 
 namespace Player
 {
-    // 이동 처리와 카메라 보간 처리를 Unity 실행 순서에 끼우거나 빼서 켜고 끄는 적용 클래스 (서 있을 때는 우리 코드가 실행 순서에 없음)
-    public class LoopController
+    // 이동이 끝나면 마지막 자세까지 보간한 뒤 두 콜백을 모두 해제합니다.
+    public sealed class LoopController
     {
-        private readonly LoopReader loopReader;
         private readonly LoopCalc loopCalc;
+        private bool isRunning;
+        private bool isBlending;
 
         public LoopController(PlayerLoopSystem.UpdateFunction tickHandler, PlayerLoopSystem.UpdateFunction frameHandler)
         {
-            loopReader = new LoopReader();
             loopCalc = new LoopCalc(tickHandler, frameHandler);
         }
 
-        // 이동 처리와 카메라 보간 처리를 실행 순서에 넣는다 (이미 들어 있으면 뺀 뒤 다시 넣어 겹치지 않고, 바꾼 순서는 다음 화면부터 쓰인다)
         public void StartLoops()
         {
-            PlayerLoopSystem currentLoop = loopReader.ReadLoop();
-            PlayerLoopSystem activeLoop = loopCalc.GetTickLoop(currentLoop);
-            PlayerLoop.SetPlayerLoop(activeLoop);
+            if (isRunning)
+            {
+                return;
+            }
+
+            PlayerLoop.SetPlayerLoop(loopCalc.GetTickLoop(PlayerLoop.GetCurrentPlayerLoop()));
+            isRunning = true;
+            isBlending = false;
         }
 
-        // 이동 처리와 카메라 보간 처리를 실행 순서에서 뺀다 (바꾼 순서는 다음 화면부터 쓰인다)
+        public void FinishTick(bool shouldRunMove)
+        {
+            if (isRunning && !shouldRunMove)
+            {
+                PlayerLoop.SetPlayerLoop(loopCalc.GetFrameLoop(PlayerLoop.GetCurrentPlayerLoop()));
+                isRunning = false;
+                isBlending = true;
+            }
+        }
+
+        public void FinishFrame(bool isBlendDone)
+        {
+            if (isBlending && isBlendDone)
+            {
+                StopLoops();
+            }
+        }
+
         public void StopLoops()
         {
-            PlayerLoopSystem currentLoop = loopReader.ReadLoop();
-            PlayerLoopSystem idleLoop = loopCalc.GetIdleLoop(currentLoop);
-            PlayerLoop.SetPlayerLoop(idleLoop);
-        }
-
-        public void UseFrameLoop()
-        {
-            PlayerLoopSystem currentLoop = loopReader.ReadLoop();
-            PlayerLoopSystem frameLoop = loopCalc.GetFrameLoop(currentLoop);
-            PlayerLoop.SetPlayerLoop(frameLoop);
+            PlayerLoop.SetPlayerLoop(loopCalc.GetIdleLoop(PlayerLoop.GetCurrentPlayerLoop()));
+            isRunning = false;
+            isBlending = false;
         }
     }
 }

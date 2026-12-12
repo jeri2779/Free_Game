@@ -22,33 +22,32 @@ namespace Player
 
         private readonly Animator bodyAnimator;
 
-        private readonly AnimCalc animCalc;
-        private readonly GroundState groundState = new GroundState();
+        private readonly AnimSettings animSettings;
+        private double lastGroundTime;
 
         public MotionAnimator(Animator bodyAnimator, AnimSettings animSettings)
         {
             this.bodyAnimator = bodyAnimator;
-            animCalc = new AnimCalc(animSettings);
-            ApplySetup();
-        }
-
-        public void UpdateAnimation(float moveSpeed, float verticalSpeed, bool isGrounded, double currentTime)
-        {
-            double groundTime = animCalc.GetGroundTime(isGrounded, currentTime, groundState.LastGroundTime);
-            float playRate = animCalc.GetPlayRate(moveSpeed);
-            bool isRising = animCalc.IsRising(verticalSpeed);
-            bool isFreeFall = animCalc.IsFreeFalling(currentTime, groundTime);
-            ApplyAnimation(moveSpeed, playRate, isRising, isGrounded, isFreeFall);
-            groundState.StoreGroundTime(groundTime);
-        }
-
-        // 발소리·착지 이벤트를 받을 곳이 없으니 그림 속 이벤트 호출을 끈다
-        private void ApplySetup()
-        {
+            this.animSettings = animSettings;
             bodyAnimator.fireEvents = false;
         }
 
-        // 계산된 값들을 애니메이터 파라미터에 넣는다
+        public void UpdateAnimation(MotionController motionController, bool wasGrounded)
+        {
+            double currentTime = Time.fixedTimeAsDouble;
+            if (wasGrounded)
+            {
+                lastGroundTime = currentTime;
+            }
+
+            float moveSpeed = motionController.WalkSpeed;
+            float playRate = Mathf.Max(animSettings.FootRateCurve.Evaluate(moveSpeed),
+                moveSpeed / animSettings.RunClipSpeed);
+            bool isRising = motionController.VerticalSpeed > 0f;
+            bool isFreeFall = currentTime - lastGroundTime > animSettings.FallDelay;
+            ApplyAnimation(moveSpeed, playRate, isRising, wasGrounded, isFreeFall);
+        }
+
         private void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
         {
             bodyAnimator.SetFloat(SpeedHash, moveSpeed);

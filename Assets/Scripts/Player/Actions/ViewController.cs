@@ -1,5 +1,7 @@
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Rendering;
 
 namespace Player
 {
@@ -15,77 +17,65 @@ namespace Player
         private readonly CinemachineOrbitalFollow cameraOrbit;
         private readonly CinemachinePanTilt firstPan;
 
-        private readonly ViewState viewState = new ViewState();
-        private readonly ViewCalc viewCalc = new ViewCalc();
-        private readonly ViewReader viewReader;
-        private readonly TargetReader targetReader;
-        private readonly ModelView modelView;
+        private const float BackDistance = 5f;
+        private readonly Transform cameraTransform;
+        private readonly Transform eyeTransform;
 
-        public bool IsFirstView => viewState.IsFirstView;
+        public bool IsFirstView { get; private set; }
+        public float LookYaw
+        {
+            get
+            {
+                if (IsFirstView)
+                {
+                    return firstPan.PanAxis.Value;
+                }
+
+                return cameraOrbit.HorizontalAxis.Value;
+            }
+        }
 
         public ViewController(CinemachineCamera firstCamera, CinemachineCamera thirdCamera,
-            CinemachineOrbitalFollow cameraOrbit, Transform cameraTransform, TargetReader targetReader, ModelView modelView)
+            CinemachineOrbitalFollow cameraOrbit, Transform cameraTransform, Transform eyeTransform)
         {
             this.firstCamera = firstCamera;
             this.thirdCamera = thirdCamera;
             this.cameraOrbit = cameraOrbit;
-            this.targetReader = targetReader;
-            this.modelView = modelView;
+            this.cameraTransform = cameraTransform;
+            this.eyeTransform = eyeTransform;
             firstPan = firstCamera.GetComponent<CinemachinePanTilt>();
-            viewReader = new ViewReader(cameraTransform, cameraOrbit, firstPan);
-            ShowStartView();
-            modelView.ApplyView(IsFirstView);
+            firstCamera.Priority = BackPriority;
         }
 
-        public float ReadYaw()
+        public void ChangeView(Transform bodyTransform)
         {
-            return viewReader.ReadLookYaw(IsFirstView);
-        }
-
-        public void ChangeView(float lookYaw)
-        {
-            bool isFirstView = viewCalc.GetNextView(IsFirstView);
-            ApplyView(isFirstView, lookYaw);
-            modelView.ApplyView(isFirstView);
-            viewState.StoreFirstView(isFirstView);
-        }
-
-        // 시점에 필요한 값만 읽어 해당 카메라에 전달합니다.
-        private void ApplyView(bool isFirstView, float lookYaw)
-        {
-            if (isFirstView)
+            float lookYaw = LookYaw;
+            IsFirstView = !IsFirstView;
+            if (IsFirstView)
             {
-                ShowFirstView(lookYaw);
+                firstPan.PanAxis.Value = lookYaw;
+                firstCamera.Priority = FrontPriority;
                 return;
             }
 
-            Vector3 viewForward = viewReader.ReadForward();
-            Vector3 targetPosition = targetReader.ReadPosition();
-            Vector3 orbitStart = viewCalc.GetOrbitStart(targetPosition, viewForward);
-            Quaternion orbitLook = viewCalc.GetOrbitLook(viewForward);
-            ShowThirdView(orbitStart, orbitLook, lookYaw);
-            modelView.ResetRotation();
-        }
-
-        // 좌우 각도를 이어받은 1인칭 카메라가 화면을 맡게 합니다.
-        private void ShowFirstView(float lookYaw)
-        {
-            firstPan.PanAxis.Value = lookYaw;
-            firstCamera.Priority = FrontPriority;
-        }
-
-        // 3인칭 카메라가 이어받을 위치와 회전을 적용합니다.
-        private void ShowThirdView(Vector3 orbitStart, Quaternion orbitLook, float lookYaw)
-        {
-            thirdCamera.ForceCameraPosition(orbitStart, orbitLook);
+            Vector3 viewForward = cameraTransform.forward;
+            Vector3 orbitStart = eyeTransform.position - viewForward * BackDistance;
+            thirdCamera.ForceCameraPosition(orbitStart, Quaternion.LookRotation(viewForward));
             cameraOrbit.HorizontalAxis.Value = lookYaw;
-            ShowStartView();
+            firstCamera.Priority = BackPriority;
+            bodyTransform.localRotation = Quaternion.identity;
         }
 
-        // 3인칭 카메라가 화면을 맡게 합니다.
-        private void ShowStartView()
+        public void ApplyModel(Renderer bodyRenderer, RotationConstraint bodyFollow)
         {
-            firstCamera.Priority = BackPriority;
+            bodyFollow.constraintActive = IsFirstView;
+            if (IsFirstView)
+            {
+                bodyRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                return;
+            }
+
+            bodyRenderer.shadowCastingMode = ShadowCastingMode.On;
         }
     }
 }
