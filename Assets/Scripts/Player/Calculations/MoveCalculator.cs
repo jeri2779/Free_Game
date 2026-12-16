@@ -7,37 +7,65 @@ namespace Player
     {
         private readonly GroundSettings groundSettings;
         private readonly AirSettings airSettings;
+        private readonly CrouchSettings crouchSettings;
+        private readonly float sprintSpeed;
+        private readonly float reachRate;
 
-        // 땅·공중 이동 설정을 받아 둔다
-        public MoveCalculator(GroundSettings groundSettings, AirSettings airSettings)
+        public MoveCalculator(MotionSettings settings)
         {
-            this.groundSettings = groundSettings;
-            this.airSettings = airSettings;
+            groundSettings = settings.GroundSettings;
+            airSettings = settings.AirSettings;
+            crouchSettings = settings.CrouchSettings;
+            SprintSettings sprintSettings = settings.SprintSettings;
+            sprintSpeed = groundSettings.MoveSpeed * sprintSettings.SpeedScale;
+            reachRate = (sprintSpeed - groundSettings.MoveSpeed) / sprintSettings.ReachTime;
         }
 
-        // 땅에 있고 이번 프레임에 점프를 시작하지 않았을 때만 땅 이동(마찰 적용)으로 판단한다
-        public bool CheckGroundMove(bool isGrounded, bool isJumpStarting)
+        public float GetTargetSpeed(bool isSprinting, bool isCrouched, float currentSpeed, float deltaTime)
         {
-            return isGrounded && !isJumpStarting;
+            if (isCrouched)
+            {
+                return crouchSettings.CrouchSpeed;
+            }
+
+            if (!isSprinting)
+            {
+                return groundSettings.MoveSpeed;
+            }
+
+            float startSpeed = Mathf.Max(currentSpeed, groundSettings.MoveSpeed);
+            return Mathf.Min(startSpeed + reachRate * deltaTime, sprintSpeed);
+        }
+
+        public static Vector3 GetDistance(Vector3 walkVelocity, float verticalSpeed, float deltaTime)
+        {
+            return (walkVelocity + Vector3.up * verticalSpeed) * deltaTime;
+        }
+
+        public static Vector3 GetDirection(Vector2 moveInput, float lookYaw)
+        {
+            Quaternion lookRotation = Quaternion.AngleAxis(lookYaw, Vector3.up);
+            Vector3 cameraForward = lookRotation * Vector3.forward;
+            Vector3 cameraRight = lookRotation * Vector3.right;
+            Vector3 forwardPlane = Vector3.ProjectOnPlane(cameraForward, Vector3.up);
+            Vector3 rightPlane = Vector3.ProjectOnPlane(cameraRight, Vector3.up);
+            Vector3 groundForward = forwardPlane.normalized;
+            Vector3 groundRight = rightPlane.normalized;
+            return groundForward * moveInput.y + groundRight * moveInput.x;
         }
 
         // 땅 이동이면 마찰 뒤 목표 속도까지 땅 가속, 공중 이동이면 공중 가속 뒤 속도 상한으로 걷기 속도를 계산한다
-        public Vector3 GetWalkVelocity(Vector3 currentVelocity, float currentSpeed, Vector3 wishDirection, bool isGroundMove, float targetSpeed, float deltaTime)
+        public Vector3 GetWalkVelocity(MotionResult previousMotion, Vector3 wishDirection,
+            bool isGroundMove, float targetSpeed, float deltaTime)
         {
             if (isGroundMove)
             {
-                Vector3 frictionVelocity = ReduceByFriction(currentVelocity, currentSpeed, deltaTime);
+                Vector3 frictionVelocity = ReduceByFriction(previousMotion.ActualWalk, previousMotion.WalkSpeed, deltaTime);
                 return AccelerateVelocity(frictionVelocity, wishDirection, targetSpeed, groundSettings.GroundAcceleration, deltaTime);
             }
 
-            Vector3 airVelocity = AccelerateVelocity(currentVelocity, wishDirection, airSettings.AirPushLimit, airSettings.AirAcceleration, deltaTime);
+            Vector3 airVelocity = AccelerateVelocity(previousMotion.ActualWalk, wishDirection, airSettings.AirPushLimit, airSettings.AirAcceleration, deltaTime);
             return Vector3.ClampMagnitude(airVelocity, airSettings.AirSpeedLimit);
-        }
-
-        // 실제로 움직인 속도에서 위아래를 뺀 걷기 속도 부분만 계산한다
-        public Vector3 GetActualWalk(Vector3 actualVelocity)
-        {
-            return Vector3.ProjectOnPlane(actualVelocity, Vector3.up);
         }
 
         // 땅 마찰로 줄어든 걷기 속도를 계산한다 (멈춤 기준 속도보다 느리면 그 기준으로 더 세게 멈춘다)
@@ -62,7 +90,12 @@ namespace Player
         // 이미 구한 길이로 단위 방향을 계산한다 (Unity Vector3.normalized와 같은 식·같은 0 길이 기준이라 결과가 같다)
         private Vector3 GetUnitVector(Vector3 sourceVector, float sourceLength)
         {
-            return sourceLength > Vector3.kEpsilon ? sourceVector / sourceLength : Vector3.zero;
+            if (sourceLength > Vector3.kEpsilon)
+            {
+                return sourceVector / sourceLength;
+            }
+
+            return Vector3.zero;
         }
     }
 }

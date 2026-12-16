@@ -1,24 +1,33 @@
+using UnityEngine;
+
 namespace Player
 {
-    // 질주 키(Shift)·앉기 키(Ctrl)를 지금 누르고 있는지 다음 턴까지 보관하는 상태 클래스
-    public class InputState
+    // 한 번의 이동 계산에서 읽는 입력입니다. 점프 입력은 사용한 뒤에만 지웁니다.
+    public readonly struct InputState
     {
-        // 질주 키를 누르고 있는지 돌려준다
-        public bool IsSprintHeld { get; private set; }
+        public Vector2 MoveInput { get; }
+        public bool IsSprintHeld { get; }
+        public bool IsCrouchHeld { get; }
+        public double? JumpTime { get; }
 
-        // 앉기 키를 누르고 있는지 돌려준다
-        public bool IsCrouchHeld { get; private set; }
-
-        // 질주 키 누름 여부를 보관한다
-        public void StoreSprintHeld(bool isHeld)
+        internal InputState(Vector2 moveInput, bool sprintHeld, bool crouchHeld, double? jumpTime)
         {
-            IsSprintHeld = isHeld;
+            MoveInput = moveInput;
+            IsSprintHeld = sprintHeld;
+            IsCrouchHeld = crouchHeld;
+            JumpTime = jumpTime;
         }
 
-        // 앉기 키 누름 여부를 보관한다
-        public void StoreCrouchHeld(bool isHeld)
-        {
-            IsCrouchHeld = isHeld;
-        }
+        internal InputState WithMove(Vector2 moveInput) =>
+            new InputState(moveInput, IsSprintHeld, IsCrouchHeld, JumpTime);
+
+        internal InputState WithSprint(bool isHeld) =>
+            new InputState(MoveInput, isHeld, IsCrouchHeld, JumpTime);
+
+        internal InputState WithCrouch(bool isHeld) =>
+            new InputState(MoveInput, IsSprintHeld, isHeld, JumpTime);
+
+        internal InputState WithJump(double? jumpTime) =>
+            new InputState(MoveInput, IsSprintHeld, IsCrouchHeld, jumpTime);
     }
 }
