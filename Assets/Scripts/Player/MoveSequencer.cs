@@ -109,21 +109,53 @@ namespace Player
             }
 
             MoveStep moveStep = ReadStep();
-            UpdatePlayer(moveStep);
-            poseBlender.StorePose(ReadPose(), moveStep.CurrentTime);
+            RunMovement(moveStep);
+            StorePose(moveStep.CurrentTime);
             loopController.FinishTick(ShouldRunMove);
+        }
+
+        private void RunMovement(MoveStep moveStep)
+        {
+            UpdatePlayer(moveStep);
+            ApplyMotion(motionController.CurrentMotion, moveStep);
         }
 
         private void UpdatePlayer(MoveStep moveStep)
         {
             InputState inputState = inputReader.CurrentInput;
+
             crouchController.UpdateCrouch(inputState, moveStep.WasGrounded);
-            motionController.UpdateMovement(inputState, crouchController.IsCrouched, moveStep);
-            MotionResult motionResult = motionController.CurrentMotion;
+            motionController.UpdateMovement(
+                inputState,
+                crouchController.IsCrouched,
+                moveStep);
+        }
+
+        private void ApplyMotion(MotionResult motionResult, MoveStep moveStep)
+        {
+            FinishMovement(motionResult);
+            UpdateDisplay(motionResult, moveStep);
+        }
+
+        private void FinishMovement(MotionResult motionResult)
+        {
             inputReader.ConsumeJump(motionResult.StartedJump);
             groundController.AdjustGround(motionResult.IsGroundMove);
-            cameraMotion.UpdateCamera(crouchController.IsPoseChanged, crouchController.TopShift, motionResult);
+        }
+
+        private void UpdateDisplay(MotionResult motionResult, MoveStep moveStep)
+        {
+            cameraMotion.UpdateCamera(
+                crouchController.IsPoseChanged,
+                crouchController.TopShift,
+                motionResult);
             motionAnimator.UpdateAnimation(motionResult, moveStep);
+        }
+
+        private void StorePose(double currentTime)
+        {
+            MovePose movePose = ReadPose();
+            poseBlender.StorePose(movePose, currentTime);
         }
 
         private void UpdateVisuals()
