@@ -22,20 +22,43 @@ namespace Player
 
         private readonly Animator bodyAnimator;
 
-        // 파라미터를 넣을 캐릭터 모델의 애니메이터를 받아 둔다
-        public MotionAnimator(Animator bodyAnimator)
+        private readonly AnimSettings animSettings;
+        private double lastGroundTime;
+
+        public MotionAnimator(Animator bodyAnimator, AnimSettings animSettings)
         {
             this.bodyAnimator = bodyAnimator;
+            this.animSettings = animSettings;
         }
 
-        // 발소리·착지 이벤트를 받을 곳이 없으니 그림 속 이벤트 호출을 끈다
-        public void ApplySetup()
+        public void EnableAnimation()
         {
             bodyAnimator.fireEvents = false;
         }
 
-        // 계산된 값들을 애니메이터 파라미터에 넣는다
-        public void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
+        public void StopWalking()
+        {
+            bodyAnimator.SetFloat(SpeedHash, 0f);
+        }
+
+        public void UpdateAnimation(MotionResult motionResult, MoveStep moveStep)
+        {
+            bool wasGrounded = moveStep.WasGrounded;
+            double currentTime = moveStep.CurrentTime;
+            if (wasGrounded)
+            {
+                lastGroundTime = currentTime;
+            }
+
+            float moveSpeed = motionResult.WalkSpeed;
+            float playRate = Mathf.Max(animSettings.FootRateCurve.Evaluate(moveSpeed),
+                moveSpeed / animSettings.RunClipSpeed);
+            bool isRising = motionResult.VerticalSpeed > 0f;
+            bool isFreeFall = currentTime - lastGroundTime > animSettings.FallDelay;
+            ApplyAnimation(moveSpeed, playRate, isRising, wasGrounded, isFreeFall);
+        }
+
+        private void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
         {
             bodyAnimator.SetFloat(SpeedHash, moveSpeed);
             bodyAnimator.SetFloat(MotionSpeedHash, playRate);
