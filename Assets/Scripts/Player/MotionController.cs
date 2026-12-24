@@ -33,7 +33,7 @@ namespace Player
             bool startsJump = jumpCalc.CanJump(moveStep, inputState.JumpTime);
             bool isGroundMove = moveStep.WasGrounded && !startsJump;
             bool isSprinting = inputState.IsSprintHeld && inputState.MoveInput.y > 0f && !isCrouched;
-            Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, moveStep.LookYaw);
+            Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
             float targetSpeed = moveCalc.GetTargetSpeed(isSprinting, isCrouched,
                 CurrentMotion.WalkSpeed, moveStep.DeltaTime);
             Vector3 walkVelocity = moveCalc.GetWalkVelocity(CurrentMotion, wishDirection,
@@ -42,15 +42,15 @@ namespace Player
                 isGroundMove, startsJump, moveStep.DeltaTime);
 
             Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, moveStep.DeltaTime);
-            ApplyMovement(moveDelta, wishDirection, moveStep);
+            ApplyMovement(moveDelta, wishDirection, inputState, moveStep.DeltaTime);
             CurrentMotion = new MotionResult(ReadWalk(), verticalSpeed, isSprinting, startsJump, isGroundMove);
             NeedsMovement = inputState.MoveInput != Vector2.zero || walkVelocity != Vector3.zero || !isGroundMove;
         }
 
-        private void ApplyMovement(Vector3 moveDelta, Vector3 wishDirection, MoveStep moveStep)
+        private void ApplyMovement(Vector3 moveDelta, Vector3 wishDirection, InputState inputState, float deltaTime)
         {
             playerBody.Move(moveDelta);
-            UpdateTurn(moveStep, wishDirection);
+            UpdateTurn(inputState, wishDirection, deltaTime);
         }
 
         // 지면 보정이 속도를 덮어쓰기 전에 수평 이동만 읽습니다.
@@ -59,17 +59,18 @@ namespace Player
             return Vector3.ProjectOnPlane(playerBody.velocity, Vector3.up);
         }
 
-        private void UpdateTurn(MoveStep moveStep, Vector3 wishDirection)
+        private void UpdateTurn(InputState inputState, Vector3 wishDirection, float deltaTime)
         {
-            if (moveStep.IsFirstView)
+            if (inputState.IsFirstView)
             {
-                FaceView(moveStep.LookYaw);
+                FaceView(inputState.LookYaw);
                 return;
             }
 
             if (wishDirection != Vector3.zero)
             {
-                FaceView(GetTurn(wishDirection, moveStep.DeltaTime));
+                float turnYaw = GetTurn(wishDirection, deltaTime);
+                FaceView(turnYaw);
             }
         }
 

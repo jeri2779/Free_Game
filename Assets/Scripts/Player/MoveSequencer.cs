@@ -97,8 +97,15 @@ namespace Player
 
         private MoveStep ReadStep()
         {
-            return new MoveStep(Time.fixedTimeAsDouble, Time.fixedDeltaTime,
-                playerBody.isGrounded, viewController.LookYaw, IsFirstView);
+            return new MoveStep(Time.fixedTimeAsDouble, Time.fixedDeltaTime, playerBody.isGrounded);
+        }
+
+        // 마우스만 움직이면 입력 이벤트가 오지 않아 이동할 때마다 카메라 좌우 각도를 새로 읽습니다.
+        private InputState ReadInput()
+        {
+            InputState currentInput = inputReader.CurrentInput;
+            float lookYaw = viewController.LookYaw;
+            return currentInput.WithLook(lookYaw, IsFirstView);
         }
 
         public void RunMove()
@@ -122,7 +129,7 @@ namespace Player
 
         private void UpdatePlayer(MoveStep moveStep)
         {
-            InputState inputState = inputReader.CurrentInput;
+            InputState inputState = ReadInput();
 
             crouchController.UpdateCrouch(inputState, moveStep.WasGrounded);
             motionController.UpdateMovement(
