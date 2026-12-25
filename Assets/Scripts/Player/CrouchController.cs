@@ -7,6 +7,7 @@ namespace Player
         private readonly CharacterController playerBody;
         private readonly SizeCalc sizeCalc;
         private readonly LayerMask solidLayers;
+        private Vector3 standShift;
 
         public bool IsCrouched { get; private set; }
         public bool WaitingStand { get; private set; }
@@ -22,18 +23,21 @@ namespace Player
             ModelScale = sizeCalc.StandScale;
         }
 
-        public void UpdateCrouch(InputState inputState, bool wasGrounded)
+        // 일어서려는데 머리 위가 막혔는지 확인합니다.
+        public void UpdateWaiting(bool wantsCrouch, bool wasGrounded)
         {
-            bool wantsCrouch = inputState.IsCrouchHeld && !inputState.IsSprintHeld;
-            Vector3 standShift = sizeCalc.GetStandShift(wasGrounded);
-            WaitingStand = IsCrouched && !wantsCrouch && !HasRoom(standShift);
-            bool nextPose = wantsCrouch || WaitingStand;
-            IsPoseChanged = IsCrouched != nextPose;
-            IsCrouched = nextPose;
-            ApplyPose(standShift);
+            standShift = sizeCalc.GetStandShift(wasGrounded);
+            WaitingStand = IsCrouched && !wantsCrouch && !HasRoom();
         }
 
-        private bool HasRoom(Vector3 standShift)
+        public void UpdateCrouch(bool nextPose)
+        {
+            IsPoseChanged = IsCrouched != nextPose;
+            IsCrouched = nextPose;
+            ApplyPose();
+        }
+
+        private bool HasRoom()
         {
             Vector3 bodyPosition = playerBody.transform.position;
             Vector3 standBottom = sizeCalc.GetStandBottom(bodyPosition, standShift);
@@ -42,7 +46,7 @@ namespace Player
                 solidLayers, QueryTriggerInteraction.Ignore);
         }
 
-        private void ApplyPose(Vector3 standShift)
+        private void ApplyPose()
         {
             if (!IsPoseChanged)
             {

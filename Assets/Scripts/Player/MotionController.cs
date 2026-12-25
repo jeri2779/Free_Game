@@ -28,25 +28,28 @@ namespace Player
             NeedsMovement = false;
         }
 
-        public void UpdateMovement(InputState inputState, bool isCrouched, MoveStep moveStep)
+        public bool CanJump(InputState inputState, MoveStep moveStep)
         {
-            bool startsJump = jumpCalc.CanJump(moveStep, inputState.JumpTime, CurrentMotion.UsedJump);
-            double? usedJump = GetUsedJump(startsJump, inputState.JumpTime);
-            bool isGroundMove = moveStep.WasGrounded && !startsJump;
-            bool isSprinting = inputState.IsSprintHeld && inputState.MoveInput.y > 0f && !isCrouched;
+            return jumpCalc.CanJump(moveStep, inputState.JumpTime, CurrentMotion.UsedJump);
+        }
+
+        public void UpdateMovement(InputState inputState, MoveState moveState, MoveStep moveStep)
+        {
+            double? usedJump = GetUsedJump(moveState.StartsJump, inputState.JumpTime);
             Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
-            float targetSpeed = moveCalc.GetTargetSpeed(isSprinting, isCrouched,
+            float targetSpeed = moveCalc.GetTargetSpeed(moveState.IsSprinting, moveState.IsCrouched,
                 CurrentMotion.WalkSpeed, moveStep.DeltaTime);
             Vector3 walkVelocity = moveCalc.GetWalkVelocity(CurrentMotion, wishDirection,
-                isGroundMove, targetSpeed, moveStep.DeltaTime);
+                moveState.IsGroundMove, targetSpeed, moveStep.DeltaTime);
             float verticalSpeed = jumpCalc.GetFallVelocity(CurrentMotion.VerticalSpeed,
-                isGroundMove, startsJump, moveStep.DeltaTime);
+                moveState.IsGroundMove, moveState.StartsJump, moveStep.DeltaTime);
 
             Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, moveStep.DeltaTime);
             ApplyMovement(moveDelta, wishDirection, inputState, moveStep.DeltaTime);
             Vector3 actualWalk = ReadWalk();
-            CurrentMotion = new MotionResult(actualWalk, verticalSpeed, isSprinting, usedJump, isGroundMove);
-            NeedsMovement = inputState.MoveInput != Vector2.zero || walkVelocity != Vector3.zero || !isGroundMove;
+            CurrentMotion = new MotionResult(actualWalk, verticalSpeed,
+                moveState.IsSprinting, usedJump, moveState.IsGroundMove);
+            NeedsMovement = inputState.MoveInput != Vector2.zero || walkVelocity != Vector3.zero || !moveState.IsGroundMove;
         }
 
         // 점프를 시작하면 이번 입력 시각을, 아니면 전에 쓴 시각을 이어서 기억합니다.
