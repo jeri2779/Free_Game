@@ -1,73 +1,148 @@
+using System;
 using UnityEngine.LowLevel;
 
 namespace Player
 {
-    // 비활성 상태에서는 입력이나 이전 프레임의 콜백이 실행을 재개할 수 없습니다.
+    // 이동 중, 보간 중, 멈춤은 여기서만 바꿉니다. 멈추면 우리 코드는 한 번도 불리지 않습니다.
     public sealed class LoopController
     {
-        private enum LoopPhase
+        // 단계 하나가 불렸을 때 할 일입니다.
+        private sealed class LoopPhase
         {
-            Disabled,
-            Idle,
-            Moving,
-            Blending
+            public Func<PlayerLoopSystem, PlayerLoopSystem> GetLoop;
+            public Action RunTick;
+            public Action RunFrame;
+            public Action StartLoop;
+            public Func<Action> PickPhase;
         }
 
-        private readonly LoopCalc loopCalc;
-        private LoopPhase currentPhase = LoopPhase.Disabled;
+        private readonly LoopPhase movingPhase;
+        private readonly LoopPhase blendPhase;
+        private readonly LoopPhase idlePhase;
+        private LoopPhase currentPhase;
+        private bool needsMove;
+        private bool isBlendDone;
 
-        public LoopController(PlayerLoopSystem.UpdateFunction tickHandler, PlayerLoopSystem.UpdateFunction frameHandler)
+        public LoopController(Action runMove, Action runFrame)
         {
-            loopCalc = new LoopCalc(tickHandler, frameHandler);
-        }
-
-        public void EnableLoop()
-        {
-            currentPhase = LoopPhase.Idle;
-            StartLoops();
-        }
-
-        public void DisableLoop()
-        {
-            RemoveLoops();
-            currentPhase = LoopPhase.Disabled;
+            var loopCalc = new LoopCalc(RunTick, RunFrame);
+            movingPhase = new LoopPhase
+            {
+                GetLoop = loopCalc.GetTickLoop,
+                RunTick = runMove,
+                RunFrame = runFrame,
+                StartLoop = SkipLoop,
+                PickPhase = PickMoving
+            };
+            blendPhase = new LoopPhase
+            {
+                GetLoop = loopCalc.GetFrameLoop,
+                RunTick = SkipLoop,
+                RunFrame = runFrame,
+                StartLoop = EnterMoving,
+                PickPhase = PickBlend
+            };
+            idlePhase = new LoopPhase
+            {
+                GetLoop = loopCalc.GetIdleLoop,
+                RunTick = SkipLoop,
+                RunFrame = SkipLoop,
+                StartLoop = EnterMoving,
+                PickPhase = PickIdle
+            };
+            currentPhase = idlePhase;
         }
 
         public void StartLoops()
         {
-            if (currentPhase != LoopPhase.Idle && currentPhase != LoopPhase.Blending)
-            {
-                return;
-            }
+            needsMove = true;
+            currentPhase.StartLoop();
+        }
 
-            PlayerLoop.SetPlayerLoop(loopCalc.GetTickLoop(PlayerLoop.GetCurrentPlayerLoop()));
-            currentPhase = LoopPhase.Moving;
+        public void StopLoops()
+        {
+            EnterIdle();
         }
 
         public void FinishTick(bool shouldRunMove)
         {
-            if (currentPhase == LoopPhase.Moving && !shouldRunMove)
-            {
-                PlayerLoop.SetPlayerLoop(loopCalc.GetFrameLoop(PlayerLoop.GetCurrentPlayerLoop()));
-                currentPhase = LoopPhase.Blending;
-            }
+            needsMove = shouldRunMove;
+            UpdatePhase();
         }
 
-        public void FinishFrame(bool isBlendDone)
+        public void FinishFrame(bool blendDone)
         {
-            if (currentPhase == LoopPhase.Blending && isBlendDone)
-            {
-                RemoveLoops();
-                currentPhase = LoopPhase.Idle;
-            }
+            isBlendDone = blendDone;
+            UpdatePhase();
         }
 
-        private void RemoveLoops()
+        private void RunTick()
         {
-            if (currentPhase == LoopPhase.Moving || currentPhase == LoopPhase.Blending)
+            currentPhase.RunTick();
+        }
+
+        private void RunFrame()
+        {
+            currentPhase.RunFrame();
+        }
+
+        private void UpdatePhase()
+        {
+            Action nextChange = currentPhase.PickPhase();
+            nextChange();
+        }
+
+        private Action PickMoving()
+        {
+            if (needsMove)
             {
-                PlayerLoop.SetPlayerLoop(loopCalc.GetIdleLoop(PlayerLoop.GetCurrentPlayerLoop()));
+                return SkipLoop;
             }
+
+            return EnterBlend;
+        }
+
+        private Action PickBlend()
+        {
+            if (isBlendDone)
+            {
+                return EnterIdle;
+            }
+
+            return SkipLoop;
+        }
+
+        // 멈춘 뒤에는 새 입력, 시점 전환으로만 다시 움직입니다.
+        private Action PickIdle()
+        {
+            return SkipLoop;
+        }
+
+        private void EnterMoving()
+        {
+            ChangePhase(movingPhase);
+        }
+
+        private void EnterBlend()
+        {
+            ChangePhase(blendPhase);
+        }
+
+        private void EnterIdle()
+        {
+            ChangePhase(idlePhase);
+        }
+
+        private void ChangePhase(LoopPhase nextPhase)
+        {
+            currentPhase = nextPhase;
+            PlayerLoopSystem currentLoop = PlayerLoop.GetCurrentPlayerLoop();
+            PlayerLoopSystem nextLoop = nextPhase.GetLoop(currentLoop);
+            PlayerLoop.SetPlayerLoop(nextLoop);
+        }
+
+        private static void SkipLoop()
+        {
         }
     }
 }

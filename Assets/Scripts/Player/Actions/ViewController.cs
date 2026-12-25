@@ -1,36 +1,27 @@
-using Unity.Cinemachine;
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Player
 {
+    // 1인칭, 3인칭은 여기서만 바꿉니다.
     public sealed class ViewController
     {
-        private const int FrontPriority = 1;
-        private const int BackPriority = -1;
-        private const float BackDistance = 5f;
         private readonly ViewRig viewRig;
-        private readonly CinemachinePanTilt firstPan;
+        private readonly Dictionary<ViewMode, ViewMode> nextViews;
 
-        public bool IsFirstView { get; private set; }
+        public ViewMode CurrentView { get; private set; }
 
-        public float LookYaw
-        {
-            get
-            {
-                if (IsFirstView)
-                {
-                    return firstPan.PanAxis.Value;
-                }
-
-                return viewRig.CameraOrbit.HorizontalAxis.Value;
-            }
-        }
-
-        public ViewController(ViewRig viewRig)
+        public ViewController(ViewRig viewRig, TurnSettings turnSettings)
         {
             this.viewRig = viewRig;
-            firstPan = viewRig.FirstCamera.GetComponent<CinemachinePanTilt>();
+            var firstView = new FirstViewMode(viewRig);
+            var thirdView = new ThirdViewMode(viewRig, turnSettings);
+            CurrentView = thirdView;
+            nextViews = new Dictionary<ViewMode, ViewMode>
+            {
+                { firstView, thirdView },
+                { thirdView, firstView }
+            };
         }
 
         public void StartView()
@@ -41,37 +32,11 @@ namespace Player
             Cursor.visible = false;
         }
 
-        public void ChangeView(float lookYaw)
+        public void ChangeView(float lookYaw, Vector3 eyePosition)
         {
-            IsFirstView = !IsFirstView;
-            if (IsFirstView)
-            {
-                firstPan.PanAxis.Value = lookYaw;
-            }
-            else
-            {
-                Vector3 viewForward = viewRig.CameraTransform.forward;
-                Vector3 orbitStart = viewRig.EyeTransform.position - viewForward * BackDistance;
-                viewRig.ThirdCamera.ForceCameraPosition(orbitStart, Quaternion.LookRotation(viewForward));
-                viewRig.CameraOrbit.HorizontalAxis.Value = lookYaw;
-                viewRig.BodyTransform.localRotation = Quaternion.identity;
-            }
-
-            ApplyView();
-        }
-
-        public void ApplyView()
-        {
-            viewRig.BodyFollow.constraintActive = IsFirstView;
-            if (IsFirstView)
-            {
-                viewRig.FirstCamera.Priority = FrontPriority;
-                viewRig.BodyRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-                return;
-            }
-
-            viewRig.FirstCamera.Priority = BackPriority;
-            viewRig.BodyRenderer.shadowCastingMode = ShadowCastingMode.On;
+            CurrentView = nextViews[CurrentView];
+            CurrentView.OpenView(lookYaw, eyePosition);
+            CurrentView.ApplyView();
         }
     }
 }

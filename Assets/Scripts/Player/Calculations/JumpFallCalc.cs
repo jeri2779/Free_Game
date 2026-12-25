@@ -10,35 +10,39 @@ namespace Player
 
         private readonly JumpSettings jumpSettings;
         private readonly GravitySettings gravitySettings;
-        private readonly float jumpStartVelocity;
+
+        public float JumpSpeed { get; }
 
         // 중력·점프 설정을 받아 점프 시작 속도를 한 번만 계산해 둔다
         public JumpFallCalc(JumpSettings jumpSettings, GravitySettings gravitySettings)
         {
             this.jumpSettings = jumpSettings;
             this.gravitySettings = gravitySettings;
-            jumpStartVelocity = Mathf.Sqrt(JumpFormulaFactor * -gravitySettings.GravityAcceleration * jumpSettings.JumpHeight);
+            JumpSpeed = Mathf.Sqrt(JumpFormulaFactor * -gravitySettings.GravityAcceleration * jumpSettings.JumpHeight);
         }
 
-        public bool CanJump(MoveStep moveStep, double? pressTime)
+        // 새로 눌렀고 방금 눌렀으면 점프한다. 누른 적이 없으면 비교 결과가 거짓이다
+        public bool IsJumpReady(double? pressTime, double? usedJump, double currentTime)
         {
-            return moveStep.WasGrounded && pressTime.HasValue
-                && moveStep.CurrentTime - pressTime.Value <= jumpSettings.JumpBufferTime;
+            bool isNewPress = pressTime != usedJump;
+            bool isRecent = currentTime - pressTime <= jumpSettings.JumpBufferTime;
+            return isNewPress && isRecent;
         }
 
-        // 땅 이동 여부·점프 시작 여부·중력으로 다음 점프·떨어짐 속도를 계산한다
-        public float GetFallVelocity(float currentVelocity, bool isGroundMove, bool isJumpStarting, float deltaTime)
+        // 내려가는 중이면 바닥 붙임 속도, 올라가는 중이면 중력을 더한 속도를 계산한다
+        public float GetGroundFall(float currentVelocity, float deltaTime)
         {
-            if (isJumpStarting)
-            {
-                return jumpStartVelocity;
-            }
-
-            if (isGroundMove && currentVelocity < 0f)
+            if (currentVelocity < 0f)
             {
                 return gravitySettings.GroundStickSpeed;
             }
 
+            return GetAirFall(currentVelocity, deltaTime);
+        }
+
+        // 중력을 더한 속도를 계산한다
+        public float GetAirFall(float currentVelocity, float deltaTime)
+        {
             return currentVelocity + gravitySettings.GravityAcceleration * deltaTime;
         }
     }

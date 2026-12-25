@@ -1,21 +1,23 @@
+using UnityEngine;
+
 namespace Player
 {
-    // 충돌체를 바꾸기 전에 읽은 접지 여부와 시선을 한 번의 이동 동안 유지합니다.
+    // 이동 한 번에 필요한 값을 모두 담습니다. 이동 중에는 바뀌지 않습니다.
     public readonly struct MoveStep
     {
+        public InputState Input { get; }
+        public Vector3 WishDirection { get; }
+        public bool WasGrounded { get; }
         public double CurrentTime { get; }
         public float DeltaTime { get; }
-        public bool WasGrounded { get; }
-        public float LookYaw { get; }
-        public bool IsFirstView { get; }
 
-        public MoveStep(double currentTime, float deltaTime, bool wasGrounded, float lookYaw, bool isFirstView)
+        public MoveStep(InputState inputState, Vector3 wishDirection, bool wasGrounded, double currentTime, float deltaTime)
         {
+            Input = inputState;
+            WishDirection = wishDirection;
+            WasGrounded = wasGrounded;
             CurrentTime = currentTime;
             DeltaTime = deltaTime;
-            WasGrounded = wasGrounded;
-            LookYaw = lookYaw;
-            IsFirstView = isFirstView;
         }
     }
 }
