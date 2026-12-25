@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Player
@@ -10,7 +11,6 @@ namespace Player
         [SerializeField] private ViewRig viewRig;
         [SerializeField] private AnimSettings animSettings;
         [SerializeField] private SolidSettings solidSettings;
-        [SerializeField] private InputReader inputReader;
         [SerializeField] private Animator bodyAnimator;
 
         private CharacterController playerBody;
@@ -21,6 +21,8 @@ namespace Player
         private CameraMotion cameraMotion;
         private MotionAnimator motionAnimator;
         private PoseBlender poseBlender;
+        private InputState currentInput;
+        private Action turnView = SkipView;
 
         private bool ShouldRunMove => motionController.NeedsMovement || crouchController.WaitingStand;
 
@@ -51,20 +53,40 @@ namespace Player
             motionAnimator.EnableAnimation();
             MovePose movePose = ReadPose();
             poseBlender.ResetPose(movePose, viewController.CurrentView);
-            inputReader.ConnectInput(loopController.StartLoops, ChangeView);
-            loopController.StartLoops();
+
+            // 꺼져 있는 동안 누른 점프는 버립니다.
+            currentInput = currentInput.WithJump(null);
+            turnView = TurnView;
+            loopController.EnableLoops();
         }
 
         private void OnDisable()
         {
-            inputReader.DisconnectInput();
-            loopController.StopLoops();
+            turnView = SkipView;
+            loopController.DisableLoops();
             motionController.ResetMovement();
             cameraMotion.ResetDistance();
             motionAnimator.StopWalking();
         }
 
-        private void ChangeView()
+        // 키보드, 서버 어디서 온 입력이든 여기로 받습니다.
+        public void StoreInput(InputState nextInput)
+        {
+            currentInput = nextInput;
+            loopController.StartLoops();
+        }
+
+        public void ChangeView()
+        {
+            turnView();
+        }
+
+        // 꺼져 있으면 시점을 바꾸지 않습니다.
+        private static void SkipView()
+        {
+        }
+
+        private void TurnView()
         {
             // 캐릭터는 다음 이동에서 돌고, 화면은 그 전에 카메라 방향을 보여 줍니다.
             float lookYaw = viewController.CurrentView.LookYaw;
@@ -92,7 +114,6 @@ namespace Player
         // 마우스만 움직이면 입력 이벤트가 오지 않아 이동할 때마다 카메라 좌우 각도를 새로 읽습니다.
         private InputState ReadInput()
         {
-            InputState currentInput = inputReader.CurrentInput;
             float lookYaw = viewController.CurrentView.LookYaw;
             return currentInput.WithLook(lookYaw);
         }

@@ -1,28 +1,24 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Player
 {
-    // 누르고 있는 키와 한 번만 사용할 점프 입력을 구분합니다.
-    [Serializable]
-    public sealed class InputReader
+    // 키보드를 읽어 연결된 캐릭터에게 입력을 건넵니다. 캐릭터는 누가 조종하는지 모릅니다.
+    // 캐릭터가 준비된 뒤에 연결하려고 캐릭터보다 늦게 켜집니다.
+    [DefaultExecutionOrder(1)]
+    public sealed class InputReader : MonoBehaviour
     {
+        [SerializeField] private MoveSequencer playerMover;
         [SerializeField] private InputActionReference moveAction;
         [SerializeField] private InputActionReference jumpAction;
         [SerializeField] private InputActionReference sprintAction;
         [SerializeField] private InputActionReference crouchAction;
         [SerializeField] private InputActionReference viewAction;
 
-        private Action inputChanged;
-        private Action viewToggled;
+        private InputState currentInput;
 
-        public InputState CurrentInput { get; private set; }
-
-        internal void ConnectInput(Action onInput, Action onView)
+        private void OnEnable()
         {
-            inputChanged = onInput;
-            viewToggled = onView;
             moveAction.action.performed += SendMove;
             moveAction.action.canceled += SendMove;
             jumpAction.action.performed += SendJump;
@@ -40,7 +36,7 @@ namespace Player
         }
 
         // 다른 기능도 쓰는 액션은 끄지 않고 이 플레이어의 연결만 해제합니다.
-        internal void DisconnectInput()
+        private void OnDisable()
         {
             moveAction.action.performed -= SendMove;
             moveAction.action.canceled -= SendMove;
@@ -50,9 +46,7 @@ namespace Player
             crouchAction.action.performed -= SendCrouch;
             crouchAction.action.canceled -= SendCrouch;
             viewAction.action.performed -= SendView;
-            inputChanged = SkipInput;
-            viewToggled = SkipInput;
-            CurrentInput = default;
+            ApplyInput(default);
         }
 
         // 다시 켤 때 누르고 있는 키만 읽습니다. 점프와 시점 전환은 새 입력이 필요합니다.
@@ -61,48 +55,46 @@ namespace Player
             Vector2 moveInput = moveAction.action.ReadValue<Vector2>();
             bool sprintHeld = sprintAction.action.IsPressed();
             bool crouchHeld = crouchAction.action.IsPressed();
-            CurrentInput = new InputState(moveInput, sprintHeld, crouchHeld);
+            var heldInput = new InputState(moveInput, sprintHeld, crouchHeld);
+            ApplyInput(heldInput);
         }
-
-        private void StoreMove(Vector2 moveValue) => ApplyInput(CurrentInput.WithMove(moveValue));
-        private void StoreSprint(bool isHeld) => ApplyInput(CurrentInput.WithSprint(isHeld));
-        private void StoreCrouch(bool isHeld) => ApplyInput(CurrentInput.WithCrouch(isHeld));
-        private void PressJump() => ApplyInput(CurrentInput.WithJump(Time.fixedTimeAsDouble));
 
         private void ApplyInput(InputState nextInput)
         {
-            CurrentInput = nextInput;
-            inputChanged();
+            currentInput = nextInput;
+            playerMover.StoreInput(nextInput);
         }
 
         private void SendMove(InputAction.CallbackContext callbackContext)
         {
-            StoreMove(callbackContext.ReadValue<Vector2>());
+            Vector2 moveInput = callbackContext.ReadValue<Vector2>();
+            InputState nextInput = currentInput.WithMove(moveInput);
+            ApplyInput(nextInput);
         }
 
         private void SendJump(InputAction.CallbackContext callbackContext)
         {
-            PressJump();
+            InputState nextInput = currentInput.WithJump(Time.fixedTimeAsDouble);
+            ApplyInput(nextInput);
         }
 
         private void SendSprint(InputAction.CallbackContext callbackContext)
         {
-            StoreSprint(callbackContext.ReadValueAsButton());
+            bool isHeld = callbackContext.ReadValueAsButton();
+            InputState nextInput = currentInput.WithSprint(isHeld);
+            ApplyInput(nextInput);
         }
 
         private void SendCrouch(InputAction.CallbackContext callbackContext)
         {
-            StoreCrouch(callbackContext.ReadValueAsButton());
+            bool isHeld = callbackContext.ReadValueAsButton();
+            InputState nextInput = currentInput.WithCrouch(isHeld);
+            ApplyInput(nextInput);
         }
 
         private void SendView(InputAction.CallbackContext callbackContext)
         {
-            viewToggled();
-        }
-
-        // 연결을 끊은 뒤에 온 입력은 버립니다.
-        private static void SkipInput()
-        {
+            playerMover.ChangeView();
         }
     }
 }
