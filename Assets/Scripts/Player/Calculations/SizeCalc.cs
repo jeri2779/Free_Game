@@ -16,8 +16,6 @@ namespace Player
         private readonly Vector3 topOffset;
         private readonly Vector3 heightGap;
 
-        public Vector3 StandScale => standScale;
-
         public SizeCalc(CharacterController playerBody, Vector3 modelScale, CrouchSettings crouchSettings)
         {
             standHeight = playerBody.height;

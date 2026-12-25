@@ -2,33 +2,39 @@ using UnityEngine;
 
 namespace Player
 {
-    // 두 이동 결과 사이에서 모델과 카메라 추적점을 같은 비율로 보간합니다.
+    // 앉기에 맞춘 모델 크기와 카메라 높이를 구하고, 두 이동 결과 사이를 같은 비율로 보간합니다.
     public sealed class PoseBlender
     {
         private readonly Transform rootTransform;
         private readonly Transform bodyTransform;
-        private readonly Transform eyeTransform;
         private readonly Transform smoothTarget;
+        private readonly SizeCalc sizeCalc;
         private readonly Vector3 bodyOffset;
+        private readonly Vector3 standingEye;
         private MovePose previousPose;
         private MovePose currentPose;
         private double lastTick;
 
         public bool IsBlendDone { get; private set; }
 
-        public PoseBlender(Transform rootTransform, ViewRig viewRig)
+        public PoseBlender(Transform rootTransform, ViewRig viewRig, SizeCalc sizeCalc)
         {
             this.rootTransform = rootTransform;
+            this.sizeCalc = sizeCalc;
             bodyTransform = viewRig.BodyTransform;
-            eyeTransform = viewRig.EyeTransform;
             smoothTarget = viewRig.SmoothTarget;
             bodyOffset = bodyTransform.localPosition;
+            standingEye = viewRig.EyeTransform.localPosition;
         }
 
-        public MovePose ReadPose(Vector3 modelScale, Quaternion bodyRotation)
+        public MovePose ReadPose(bool isCrouched, Quaternion bodyRotation)
         {
+            float bodyHeight = sizeCalc.GetHeight(isCrouched);
+            Vector3 modelScale = sizeCalc.GetBodyScale(bodyHeight);
+            Vector3 eyeOffset = standingEye + sizeCalc.GetTopShift(bodyHeight);
             Vector3 bodyPosition = rootTransform.TransformPoint(bodyOffset);
-            return new MovePose(bodyPosition, bodyRotation, modelScale, eyeTransform.position);
+            Vector3 eyePosition = rootTransform.TransformPoint(eyeOffset);
+            return new MovePose(bodyPosition, bodyRotation, modelScale, eyePosition);
         }
 
         public void StorePose(MovePose nextPose, double tickTime)

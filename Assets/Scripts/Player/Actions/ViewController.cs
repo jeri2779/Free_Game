@@ -41,7 +41,7 @@ namespace Player
             Cursor.visible = false;
         }
 
-        public void ChangeView(float lookYaw)
+        public void ChangeView(float lookYaw, Vector3 eyePosition)
         {
             IsFirstView = !IsFirstView;
             if (IsFirstView)
@@ -51,7 +51,7 @@ namespace Player
             else
             {
                 Vector3 viewForward = viewRig.CameraTransform.forward;
-                Vector3 orbitStart = viewRig.EyeTransform.position - viewForward * BackDistance;
+                Vector3 orbitStart = eyePosition - viewForward * BackDistance;
                 viewRig.ThirdCamera.ForceCameraPosition(orbitStart, Quaternion.LookRotation(viewForward));
                 viewRig.CameraOrbit.HorizontalAxis.Value = lookYaw;
                 viewRig.BodyTransform.localRotation = Quaternion.identity;

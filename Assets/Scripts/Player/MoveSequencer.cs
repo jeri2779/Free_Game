@@ -34,9 +34,9 @@ namespace Player
             motionController = new MotionController(playerBody, groundController, motionSettings);
 
             viewController = new ViewController(viewRig);
-            cameraMotion = new CameraMotion(viewRig.CameraOrbit, viewRig.EyeTransform, motionSettings.SprintSettings);
+            cameraMotion = new CameraMotion(viewRig.CameraOrbit, motionSettings.SprintSettings);
             motionAnimator = new MotionAnimator(bodyAnimator, animSettings);
-            poseBlender = new PoseBlender(transform, viewRig);
+            poseBlender = new PoseBlender(transform, viewRig, sizeCalc);
             loopController = new LoopController(RunMove, UpdateVisuals);
         }
 
@@ -50,7 +50,8 @@ namespace Player
             viewController.ApplyView();
             cameraMotion.EnableCamera();
             motionAnimator.EnableAnimation();
-            ResetDisplay(transform.rotation);
+            MovePose movePose = ReadPose(transform.rotation);
+            ResetDisplay(movePose);
             inputReader.ConnectInput(loopController.StartLoops, ChangeView);
             loopController.EnableLoop();
         }
@@ -79,23 +80,23 @@ namespace Player
 
             float lookYaw = viewController.LookYaw;
             motionController.StoreView(lookYaw);
-            viewController.ChangeView(lookYaw);
 
             // 캐릭터는 다음 이동에서 돌고, 화면은 그 전에 카메라 방향을 보여 줍니다.
             Quaternion lookRotation = Quaternion.Euler(0f, lookYaw, 0f);
-            ResetDisplay(lookRotation);
+            MovePose movePose = ReadPose(lookRotation);
+            viewController.ChangeView(lookYaw, movePose.EyePosition);
+            ResetDisplay(movePose);
             loopController.StartLoops();
         }
 
-        private void ResetDisplay(Quaternion bodyRotation)
+        private void ResetDisplay(MovePose movePose)
         {
-            MovePose movePose = ReadPose(bodyRotation);
             poseBlender.ResetPose(movePose, !IsFirstView);
         }
 
         public MovePose ReadPose(Quaternion bodyRotation)
         {
-            return poseBlender.ReadPose(crouchController.ModelScale, bodyRotation);
+            return poseBlender.ReadPose(crouchController.IsCrouched, bodyRotation);
         }
 
         private MoveStep ReadStep()
@@ -152,10 +153,7 @@ namespace Player
 
         private void UpdateDisplay(MotionResult motionResult, MoveStep moveStep)
         {
-            cameraMotion.UpdateCamera(
-                crouchController.IsPoseChanged,
-                crouchController.TopShift,
-                motionResult);
+            cameraMotion.UpdateCamera(motionResult);
             motionAnimator.UpdateAnimation(motionResult, moveStep);
         }
 
