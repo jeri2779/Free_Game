@@ -23,7 +23,7 @@ namespace Player
         private PoseBlender poseBlender;
 
         private bool IsFirstView => viewController.IsFirstView;
-        private bool ShouldRunMove => isActiveAndEnabled && (motionController.NeedsMovement || crouchController.WaitingStand);
+        private bool ShouldRunMove => motionController.NeedsMovement || crouchController.WaitingStand;
 
         private void Awake()
         {
@@ -103,11 +103,6 @@ namespace Player
 
         private void RunMove()
         {
-            if (!isActiveAndEnabled)
-            {
-                return;
-            }
-
             MoveStep moveStep = ReadStep();
             RunMovement(moveStep);
             StorePose(moveStep.CurrentTime);
@@ -154,11 +149,6 @@ namespace Player
 
         private void UpdateVisuals()
         {
-            if (!isActiveAndEnabled)
-            {
-                return;
-            }
-
             poseBlender.UpdatePose(!IsFirstView);
             loopController.FinishFrame(poseBlender.IsBlendDone);
         }

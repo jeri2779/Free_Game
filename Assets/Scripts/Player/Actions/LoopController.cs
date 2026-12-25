@@ -14,11 +14,36 @@ namespace Player
         }
 
         private readonly LoopCalc loopCalc;
+        private readonly PlayerLoopSystem.UpdateFunction tickHandler;
+        private readonly PlayerLoopSystem.UpdateFunction frameHandler;
         private LoopPhase currentPhase = LoopPhase.Disabled;
 
         public LoopController(PlayerLoopSystem.UpdateFunction tickHandler, PlayerLoopSystem.UpdateFunction frameHandler)
         {
-            loopCalc = new LoopCalc(tickHandler, frameHandler);
+            this.tickHandler = tickHandler;
+            this.frameHandler = frameHandler;
+            loopCalc = new LoopCalc(RunTick, RunFrame);
+        }
+
+        private void RunTick()
+        {
+            RunActive(tickHandler);
+        }
+
+        private void RunFrame()
+        {
+            RunActive(frameHandler);
+        }
+
+        // 꺼져 있는지는 여기서만 확인합니다.
+        private void RunActive(PlayerLoopSystem.UpdateFunction loopHandler)
+        {
+            if (currentPhase == LoopPhase.Disabled)
+            {
+                return;
+            }
+
+            loopHandler();
         }
 
         public void EnableLoop()
