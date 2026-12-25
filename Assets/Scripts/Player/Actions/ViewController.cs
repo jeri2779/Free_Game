@@ -28,8 +28,6 @@ namespace Player
         {
             viewRig.FirstGain.ApplyGain(viewRig.FirstCamera);
             viewRig.ThirdGain.ApplyGain(viewRig.ThirdCamera);
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
         }
 
         public void ChangeView(float lookYaw, Vector3 eyePosition)

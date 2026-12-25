@@ -1322,6 +1322,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1801800002}
   - component: {fileID: 1801800003}
+  - component: {fileID: 1801800004}
   m_Layer: 0
   m_Name: PlayerControl
   m_TagString: Untagged
@@ -1362,6 +1363,18 @@ MonoBehaviour:
   sprintAction: {fileID: 7983440169816151513, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   crouchAction: {fileID: 5064262545289094806, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   viewAction: {fileID: -7718166675802405514, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+--- !u!114 &1801800004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1801800001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84878cd2fb8544ca8bb73c070e611cc7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Player.CursorLock
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
