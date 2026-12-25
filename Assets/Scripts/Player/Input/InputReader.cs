@@ -16,10 +16,9 @@ namespace Player
 
         private Action inputChanged;
         private Action viewToggled;
-        private bool inputEnabled = true;
 
         public InputState CurrentInput { get; private set; }
-        public bool IsListening => inputEnabled && inputChanged != null;
+        private bool IsListening => inputChanged != null;
 
         internal void ConnectInput(Action onInput, Action onView)
         {
@@ -57,33 +56,19 @@ namespace Player
             CurrentInput = default;
         }
 
-        internal void SetInputEnabled(bool isEnabled)
-        {
-            if (inputEnabled == isEnabled)
-            {
-                return;
-            }
-
-            inputEnabled = isEnabled;
-            RefreshInput();
-            inputChanged?.Invoke();
-        }
-
         // 다시 켤 때 누르고 있는 키만 읽습니다. 점프와 시점 전환은 새 입력이 필요합니다.
         private void RefreshInput()
         {
-            CurrentInput = default;
-            if (IsListening)
-            {
-                CurrentInput = new InputState(moveAction.action.ReadValue<Vector2>(),
-                    sprintAction.action.IsPressed(), crouchAction.action.IsPressed(), null);
-            }
+            Vector2 moveInput = moveAction.action.ReadValue<Vector2>();
+            bool sprintHeld = sprintAction.action.IsPressed();
+            bool crouchHeld = crouchAction.action.IsPressed();
+            CurrentInput = new InputState(moveInput, sprintHeld, crouchHeld, null);
         }
 
-        internal void StoreMove(Vector2 moveValue) => ApplyInput(CurrentInput.WithMove(moveValue));
-        internal void StoreSprint(bool isHeld) => ApplyInput(CurrentInput.WithSprint(isHeld));
-        internal void StoreCrouch(bool isHeld) => ApplyInput(CurrentInput.WithCrouch(isHeld));
-        internal void PressJump() => ApplyInput(CurrentInput.WithJump(Time.fixedTimeAsDouble));
+        private void StoreMove(Vector2 moveValue) => ApplyInput(CurrentInput.WithMove(moveValue));
+        private void StoreSprint(bool isHeld) => ApplyInput(CurrentInput.WithSprint(isHeld));
+        private void StoreCrouch(bool isHeld) => ApplyInput(CurrentInput.WithCrouch(isHeld));
+        private void PressJump() => ApplyInput(CurrentInput.WithJump(Time.fixedTimeAsDouble));
 
         private void ApplyInput(InputState nextInput)
         {
@@ -116,7 +101,10 @@ namespace Player
 
         private void SendView(InputAction.CallbackContext callbackContext)
         {
-            viewToggled?.Invoke();
+            if (IsListening)
+            {
+                viewToggled();
+            }
         }
     }
 }

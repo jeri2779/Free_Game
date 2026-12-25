@@ -22,8 +22,8 @@ namespace Player
         private MotionAnimator motionAnimator;
         private PoseBlender poseBlender;
 
-        public bool IsFirstView => viewController.IsFirstView;
-        public bool ShouldRunMove => isActiveAndEnabled && (motionController.NeedsMovement || crouchController.WaitingStand);
+        private bool IsFirstView => viewController.IsFirstView;
+        private bool ShouldRunMove => isActiveAndEnabled && (motionController.NeedsMovement || crouchController.WaitingStand);
 
         private void Awake()
         {
@@ -65,19 +65,8 @@ namespace Player
             motionAnimator.StopWalking();
         }
 
-        public void SetInputEnabled(bool isEnabled) => inputReader.SetInputEnabled(isEnabled);
-        public void StoreMove(Vector2 moveInput) => inputReader.StoreMove(moveInput);
-        public void StoreSprint(bool isHeld) => inputReader.StoreSprint(isHeld);
-        public void StoreCrouch(bool isHeld) => inputReader.StoreCrouch(isHeld);
-        public void PressJump() => inputReader.PressJump();
-
-        public void ChangeView()
+        private void ChangeView()
         {
-            if (!inputReader.IsListening)
-            {
-                return;
-            }
-
             float lookYaw = viewController.LookYaw;
             motionController.StoreView(lookYaw);
 
@@ -94,7 +83,7 @@ namespace Player
             poseBlender.ResetPose(movePose, !IsFirstView);
         }
 
-        public MovePose ReadPose(Quaternion bodyRotation)
+        private MovePose ReadPose(Quaternion bodyRotation)
         {
             return poseBlender.ReadPose(crouchController.IsCrouched, bodyRotation);
         }
@@ -112,7 +101,7 @@ namespace Player
             return currentInput.WithLook(lookYaw, IsFirstView);
         }
 
-        public void RunMove()
+        private void RunMove()
         {
             if (!isActiveAndEnabled)
             {
