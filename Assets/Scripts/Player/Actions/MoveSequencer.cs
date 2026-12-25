@@ -15,25 +15,24 @@ namespace Player
 
         private CharacterController playerBody;
         private LoopController loopController;
-        private CrouchController crouchController;
         private MotionController motionController;
+        private CrouchController crouchController;
         private ViewController viewController;
         private CameraMotion cameraMotion;
         private MotionAnimator motionAnimator;
         private PoseBlender poseBlender;
 
-        private bool IsFirstView => viewController.IsFirstView;
         private bool ShouldRunMove => motionController.NeedsMovement || crouchController.WaitingStand;
 
         private void Awake()
         {
             playerBody = GetComponent<CharacterController>();
             var sizeCalc = new SizeCalc(playerBody, viewRig.BodyTransform.localScale, motionSettings.CrouchSettings);
-            crouchController = new CrouchController(playerBody, sizeCalc, solidSettings.SolidLayers);
             var groundController = new GroundController(playerBody, sizeCalc, solidSettings.SolidLayers);
             motionController = new MotionController(playerBody, groundController, motionSettings);
+            crouchController = new CrouchController(playerBody, sizeCalc, motionSettings, solidSettings.SolidLayers);
 
-            viewController = new ViewController(viewRig);
+            viewController = new ViewController(viewRig, motionSettings.TurnSettings);
             cameraMotion = new CameraMotion(viewRig.CameraOrbit, motionSettings.SprintSettings);
             motionAnimator = new MotionAnimator(bodyAnimator, animSettings);
             poseBlender = new PoseBlender(transform, viewRig, sizeCalc);
@@ -47,19 +46,19 @@ namespace Player
 
         private void OnEnable()
         {
-            viewController.ApplyView();
+            viewController.CurrentView.ApplyView();
             cameraMotion.EnableCamera();
             motionAnimator.EnableAnimation();
-            MovePose movePose = ReadPose(transform.rotation);
-            ResetDisplay(movePose);
+            MovePose movePose = ReadPose();
+            poseBlender.ResetPose(movePose, viewController.CurrentView);
             inputReader.ConnectInput(loopController.StartLoops, ChangeView);
-            loopController.EnableLoop();
+            loopController.StartLoops();
         }
 
         private void OnDisable()
         {
             inputReader.DisconnectInput();
-            loopController.DisableLoop();
+            loopController.StopLoops();
             motionController.ResetMovement();
             cameraMotion.ResetDistance();
             motionAnimator.StopWalking();
@@ -67,38 +66,35 @@ namespace Player
 
         private void ChangeView()
         {
-            float lookYaw = viewController.LookYaw;
-            motionController.StoreView(lookYaw);
-
             // 캐릭터는 다음 이동에서 돌고, 화면은 그 전에 카메라 방향을 보여 줍니다.
+            float lookYaw = viewController.CurrentView.LookYaw;
             Quaternion lookRotation = Quaternion.Euler(0f, lookYaw, 0f);
-            MovePose movePose = ReadPose(lookRotation);
+            motionController.StoreView(lookRotation);
+            MovePose movePose = ReadPose();
             viewController.ChangeView(lookYaw, movePose.EyePosition);
-            ResetDisplay(movePose);
+            poseBlender.ResetPose(movePose, viewController.CurrentView);
             loopController.StartLoops();
         }
 
-        private void ResetDisplay(MovePose movePose)
+        private MovePose ReadPose()
         {
-            poseBlender.ResetPose(movePose, !IsFirstView);
-        }
-
-        private MovePose ReadPose(Quaternion bodyRotation)
-        {
-            return poseBlender.ReadPose(crouchController.IsCrouched, bodyRotation);
+            return poseBlender.ReadPose(crouchController.BodyHeight, motionController.BodyRotation);
         }
 
         private MoveStep ReadStep()
         {
-            return new MoveStep(Time.fixedTimeAsDouble, Time.fixedDeltaTime, playerBody.isGrounded);
+            InputState inputState = ReadInput();
+            Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
+            return new MoveStep(inputState, wishDirection, playerBody.isGrounded,
+                Time.fixedTimeAsDouble, Time.fixedDeltaTime);
         }
 
         // 마우스만 움직이면 입력 이벤트가 오지 않아 이동할 때마다 카메라 좌우 각도를 새로 읽습니다.
         private InputState ReadInput()
         {
             InputState currentInput = inputReader.CurrentInput;
-            float lookYaw = viewController.LookYaw;
-            return currentInput.WithLook(lookYaw, IsFirstView);
+            float lookYaw = viewController.CurrentView.LookYaw;
+            return currentInput.WithLook(lookYaw);
         }
 
         private void RunMove()
@@ -117,39 +113,35 @@ namespace Player
 
         private void UpdatePlayer(MoveStep moveStep)
         {
-            InputState inputState = ReadInput();
-            bool wantsCrouch = StateCalc.WantsCrouch(inputState);
-            crouchController.UpdateWaiting(wantsCrouch, moveStep.WasGrounded);
-            MoveState moveState = ReadState(inputState, wantsCrouch, moveStep);
-
-            crouchController.UpdateCrouch(moveState.IsCrouched);
-            motionController.UpdateMovement(inputState, moveState, moveStep);
+            motionController.UpdatePlace(moveStep);
+            crouchController.UpdateCrouch(moveStep.Input.WantsCrouch, motionController.CurrentPlace.LiftRate);
+            motionController.MovePlayer(moveStep, crouchController.WalkSpeed, crouchController.SprintRate);
+            TurnPlayer(moveStep);
         }
 
-        // 접지 상태와 이동 모드는 여기서만 정하고 뒤에서는 결과만 읽습니다.
-        private MoveState ReadState(InputState inputState, bool wantsCrouch, MoveStep moveStep)
+        private void TurnPlayer(MoveStep moveStep)
         {
-            bool startsJump = motionController.CanJump(inputState, moveStep);
-            bool isGroundMove = moveStep.WasGrounded && !startsJump;
-            MoveMode moveMode = StateCalc.GetMode(inputState, wantsCrouch, crouchController.WaitingStand, isGroundMove);
-            return new MoveState(moveMode, startsJump, isGroundMove);
+            ViewMode currentView = viewController.CurrentView;
+            Quaternion nextRotation = currentView.GetRotation(motionController.BodyRotation,
+                moveStep.WishDirection, moveStep.DeltaTime);
+            motionController.TurnBody(nextRotation);
         }
 
         private void UpdateDisplay(MotionResult motionResult, MoveStep moveStep)
         {
             cameraMotion.UpdateCamera(motionResult);
-            motionAnimator.UpdateAnimation(motionResult, moveStep);
+            motionAnimator.UpdateAnimation(motionResult, moveStep.CurrentTime);
         }
 
         private void StorePose(double currentTime)
         {
-            MovePose movePose = ReadPose(transform.rotation);
+            MovePose movePose = ReadPose();
             poseBlender.StorePose(movePose, currentTime);
         }
 
         private void UpdateVisuals()
         {
-            poseBlender.UpdatePose(!IsFirstView);
+            poseBlender.UpdatePose(viewController.CurrentView);
             loopController.FinishFrame(poseBlender.IsBlendDone);
         }
     }

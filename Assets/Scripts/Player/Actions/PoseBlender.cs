@@ -27,11 +27,11 @@ namespace Player
             standingEye = viewRig.EyeTransform.localPosition;
         }
 
-        public MovePose ReadPose(bool isCrouched, Quaternion bodyRotation)
+        public MovePose ReadPose(float bodyHeight, Quaternion bodyRotation)
         {
-            float bodyHeight = sizeCalc.GetHeight(isCrouched);
             Vector3 modelScale = sizeCalc.GetBodyScale(bodyHeight);
-            Vector3 eyeOffset = standingEye + sizeCalc.GetTopShift(bodyHeight);
+            Vector3 topShift = sizeCalc.GetTopShift(bodyHeight);
+            Vector3 eyeOffset = standingEye + topShift;
             Vector3 bodyPosition = rootTransform.TransformPoint(bodyOffset);
             Vector3 eyePosition = rootTransform.TransformPoint(eyeOffset);
             return new MovePose(bodyPosition, bodyRotation, modelScale, eyePosition);
@@ -45,19 +45,20 @@ namespace Player
             IsBlendDone = false;
         }
 
-        public void ResetPose(MovePose nextPose, bool isThirdView)
+        public void ResetPose(MovePose nextPose, ViewMode currentView)
         {
             StorePose(nextPose, Time.fixedTimeAsDouble);
             previousPose = nextPose;
-            ApplyPose(nextPose, isThirdView);
+            ApplyPose(nextPose, currentView);
             IsBlendDone = true;
         }
 
-        public void UpdatePose(bool isThirdView)
+        public void UpdatePose(ViewMode currentView)
         {
             double elapsedTime = Time.timeAsDouble - lastTick;
             float blendRate = Mathf.Clamp01((float)(elapsedTime / Time.fixedDeltaTime));
-            ApplyPose(GetPose(blendRate), isThirdView);
+            MovePose displayPose = GetPose(blendRate);
+            ApplyPose(displayPose, currentView);
             IsBlendDone = blendRate >= 1f;
         }
 
@@ -70,14 +71,10 @@ namespace Player
                 Vector3.Lerp(previousPose.EyePosition, currentPose.EyePosition, blendRate));
         }
 
-        private void ApplyPose(MovePose displayPose, bool isThirdView)
+        private void ApplyPose(MovePose displayPose, ViewMode currentView)
         {
             bodyTransform.position = displayPose.BodyPosition;
-            if (isThirdView)
-            {
-                bodyTransform.rotation = displayPose.BodyRotation;
-            }
-
+            currentView.TurnModel(displayPose.BodyRotation);
             bodyTransform.localScale = displayPose.BodyScale;
             smoothTarget.position = displayPose.EyePosition;
         }

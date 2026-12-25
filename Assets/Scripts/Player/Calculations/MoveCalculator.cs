@@ -7,7 +7,6 @@ namespace Player
     {
         private readonly GroundSettings groundSettings;
         private readonly AirSettings airSettings;
-        private readonly CrouchSettings crouchSettings;
         private readonly float sprintSpeed;
         private readonly float reachRate;
 
@@ -15,26 +14,17 @@ namespace Player
         {
             groundSettings = settings.GroundSettings;
             airSettings = settings.AirSettings;
-            crouchSettings = settings.CrouchSettings;
             SprintSettings sprintSettings = settings.SprintSettings;
             sprintSpeed = groundSettings.MoveSpeed * sprintSettings.SpeedScale;
             reachRate = (sprintSpeed - groundSettings.MoveSpeed) / sprintSettings.ReachTime;
         }
 
-        public float GetTargetSpeed(bool isSprinting, bool isCrouched, float currentSpeed, float deltaTime)
+        // 대시하지 않으면 걷기 속도, 대시하면 대시 속도까지 조금씩 올린 속도를 계산한다
+        public float GetTargetSpeed(float walkSpeed, float sprintRate, float currentSpeed, float deltaTime)
         {
-            if (isCrouched)
-            {
-                return crouchSettings.CrouchSpeed;
-            }
-
-            if (!isSprinting)
-            {
-                return groundSettings.MoveSpeed;
-            }
-
-            float startSpeed = Mathf.Max(currentSpeed, groundSettings.MoveSpeed);
-            return Mathf.Min(startSpeed + reachRate * deltaTime, sprintSpeed);
+            float speedLimit = Mathf.Lerp(walkSpeed, sprintSpeed, sprintRate);
+            float startSpeed = Mathf.Max(currentSpeed, walkSpeed);
+            return Mathf.Min(startSpeed + reachRate * deltaTime, speedLimit);
         }
 
         public static Vector3 GetDistance(Vector3 walkVelocity, float verticalSpeed, float deltaTime)

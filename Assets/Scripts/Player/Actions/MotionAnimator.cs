@@ -23,7 +23,6 @@ namespace Player
         private readonly Animator bodyAnimator;
 
         private readonly AnimSettings animSettings;
-        private double lastGroundTime;
 
         public MotionAnimator(Animator bodyAnimator, AnimSettings animSettings)
         {
@@ -41,21 +40,14 @@ namespace Player
             bodyAnimator.SetFloat(SpeedHash, 0f);
         }
 
-        public void UpdateAnimation(MotionResult motionResult, MoveStep moveStep)
+        public void UpdateAnimation(MotionResult motionResult, double currentTime)
         {
-            bool wasGrounded = moveStep.WasGrounded;
-            double currentTime = moveStep.CurrentTime;
-            if (wasGrounded)
-            {
-                lastGroundTime = currentTime;
-            }
-
             float moveSpeed = motionResult.WalkSpeed;
             float playRate = Mathf.Max(animSettings.FootRateCurve.Evaluate(moveSpeed),
                 moveSpeed / animSettings.RunClipSpeed);
             bool isRising = motionResult.VerticalSpeed > 0f;
-            bool isFreeFall = currentTime - lastGroundTime > animSettings.FallDelay;
-            ApplyAnimation(moveSpeed, playRate, isRising, wasGrounded, isFreeFall);
+            bool isFreeFall = currentTime - motionResult.GroundTime > animSettings.FallDelay;
+            ApplyAnimation(moveSpeed, playRate, isRising, motionResult.TouchesGround, isFreeFall);
         }
 
         private void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)

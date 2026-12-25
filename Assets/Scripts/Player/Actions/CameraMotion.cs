@@ -10,7 +10,6 @@ namespace Player
         private readonly CinemachineOrbitalFollow cameraOrbit;
         private readonly float farScale;
         private readonly float cameraTime;
-        private bool wasSprinting;
 
         public CameraMotion(CinemachineOrbitalFollow cameraOrbit, SprintSettings sprintSettings)
         {
@@ -30,28 +29,23 @@ namespace Player
 
         public void ResetDistance()
         {
-            wasSprinting = false;
             cameraOrbit.RadialAxis.Center = NormalScale;
         }
 
         public void UpdateCamera(MotionResult motionResult)
         {
-            bool useFarDistance = motionResult.IsSprinting && motionResult.IsWalking;
-            if (useFarDistance != wasSprinting)
-            {
-                cameraOrbit.RadialAxis.Center = GetDistance(useFarDistance);
-                wasSprinting = useFarDistance;
-            }
+            cameraOrbit.RadialAxis.Center = GetDistance(motionResult);
         }
 
-        private float GetDistance(bool useFarDistance)
+        // 벽에 막혀 제자리면 멀어지지 않습니다.
+        private float GetDistance(MotionResult motionResult)
         {
-            if (useFarDistance)
+            if (motionResult.ActualWalk == Vector3.zero)
             {
-                return farScale;
+                return NormalScale;
             }
 
-            return NormalScale;
+            return Mathf.Lerp(NormalScale, farScale, motionResult.SprintRate);
         }
     }
 }

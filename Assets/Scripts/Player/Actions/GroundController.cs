@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Player
@@ -24,21 +25,38 @@ namespace Player
 
         public void AdjustGround()
         {
+            Vector3? groundShift = GetGroundShift();
+            Action<Vector3?> nextStep = PickStep(groundShift);
+            nextStep(groundShift);
+        }
+
+        private Action<Vector3?> PickStep(Vector3? groundShift)
+        {
+            if (groundShift.HasValue)
+            {
+                return StepDown;
+            }
+
+            return SkipStep;
+        }
+
+        private void StepDown(Vector3? groundShift)
+        {
+            playerBody.Move(groundShift.Value);
+        }
+
+        private static void SkipStep(Vector3? groundShift)
+        {
+        }
+
+        private Vector3? GetGroundShift()
+        {
             if (playerBody.isGrounded)
             {
-                return;
+                return null;
             }
 
             Vector3 footCenter = sizeCalc.GetFootCenter(playerBody.transform.position);
-            Vector3? groundShift = GetGroundShift(footCenter);
-            if (groundShift.HasValue)
-            {
-                playerBody.Move(groundShift.Value);
-            }
-        }
-
-        private Vector3? GetGroundShift(Vector3 footCenter)
-        {
             if (Physics.SphereCast(footCenter, bodyRadius, Vector3.down, out RaycastHit sphereHit,
                 probeDistance, solidLayers, QueryTriggerInteraction.Ignore) && IsWalkable(sphereHit))
             {

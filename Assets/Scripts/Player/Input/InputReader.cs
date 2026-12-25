@@ -18,7 +18,6 @@ namespace Player
         private Action viewToggled;
 
         public InputState CurrentInput { get; private set; }
-        private bool IsListening => inputChanged != null;
 
         internal void ConnectInput(Action onInput, Action onView)
         {
@@ -51,8 +50,8 @@ namespace Player
             crouchAction.action.performed -= SendCrouch;
             crouchAction.action.canceled -= SendCrouch;
             viewAction.action.performed -= SendView;
-            inputChanged = null;
-            viewToggled = null;
+            inputChanged = SkipInput;
+            viewToggled = SkipInput;
             CurrentInput = default;
         }
 
@@ -62,7 +61,7 @@ namespace Player
             Vector2 moveInput = moveAction.action.ReadValue<Vector2>();
             bool sprintHeld = sprintAction.action.IsPressed();
             bool crouchHeld = crouchAction.action.IsPressed();
-            CurrentInput = new InputState(moveInput, sprintHeld, crouchHeld, null);
+            CurrentInput = new InputState(moveInput, sprintHeld, crouchHeld);
         }
 
         private void StoreMove(Vector2 moveValue) => ApplyInput(CurrentInput.WithMove(moveValue));
@@ -72,11 +71,8 @@ namespace Player
 
         private void ApplyInput(InputState nextInput)
         {
-            if (IsListening)
-            {
-                CurrentInput = nextInput;
-                inputChanged();
-            }
+            CurrentInput = nextInput;
+            inputChanged();
         }
 
         private void SendMove(InputAction.CallbackContext callbackContext)
@@ -101,10 +97,12 @@ namespace Player
 
         private void SendView(InputAction.CallbackContext callbackContext)
         {
-            if (IsListening)
-            {
-                viewToggled();
-            }
+            viewToggled();
+        }
+
+        // 연결을 끊은 뒤에 온 입력은 버립니다.
+        private static void SkipInput()
+        {
         }
     }
 }
