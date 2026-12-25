@@ -649,24 +649,8 @@ MonoBehaviour:
     sprintSettings: {fileID: 11400000, guid: d09d98c89fef4fe4683178109236fe5a, type: 2}
     crouchSettings: {fileID: 11400000, guid: fb328fbd49140fe4e8da0edfc71fcb73, type: 2}
     turnSettings: {fileID: 11400000, guid: 649af04f586a53f46ae46d1e1c108957, type: 2}
-  viewRig:
-    cameraTransform: {fileID: 330585546}
-    bodyTransform: {fileID: 894961787}
-    cameraOrbit: {fileID: 1530319321}
-    firstCamera: {fileID: 1411285028}
-    thirdCamera: {fileID: 1530319322}
-    firstGain:
-      lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
-      yawAxisName: Look X (Pan)
-      pitchAxisName: Look Y (Tilt)
-    thirdGain:
-      lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
-      yawAxisName: Look Orbit X
-      pitchAxisName: Look Orbit Y
-    bodyRenderer: {fileID: 2099861407}
-    bodyFollow: {fileID: 894961788}
-    smoothTarget: {fileID: 887281041}
-    eyeTransform: {fileID: 287321986}
+  bodyTransform: {fileID: 894961787}
+  eyeTransform: {fileID: 287321986}
   animSettings: {fileID: 11400000, guid: 0da7aba6c5c35dd46ad26f905dae947c, type: 2}
   solidSettings: {fileID: 11400000, guid: 85ebb465a3a61514b8b1946e99546135, type: 2}
   bodyAnimator: {fileID: 1989603699}
@@ -1323,6 +1307,7 @@ GameObject:
   - component: {fileID: 1801800002}
   - component: {fileID: 1801800003}
   - component: {fileID: 1801800004}
+  - component: {fileID: 1801800005}
   m_Layer: 0
   m_Name: PlayerControl
   m_TagString: Untagged
@@ -1358,6 +1343,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Player.InputReader
   playerMover: {fileID: 1276372098}
+  viewControl: {fileID: 1801800005}
   moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   jumpAction: {fileID: -2099379676528639254, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   sprintAction: {fileID: 7983440169816151513, guid: 052faaac586de48259a63d0c4782560b, type: 3}
@@ -1375,6 +1361,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84878cd2fb8544ca8bb73c070e611cc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Player.CursorLock
+--- !u!114 &1801800005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1801800001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fdea4713bf04f34eb38e2394e4b56fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Player.ViewController
+  playerMover: {fileID: 1276372098}
+  viewRig:
+    cameraTransform: {fileID: 330585546}
+    cameraOrbit: {fileID: 1530319321}
+    firstCamera: {fileID: 1411285028}
+    thirdCamera: {fileID: 1530319322}
+    firstGain:
+      lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
+      yawAxisName: Look X (Pan)
+      pitchAxisName: Look Y (Tilt)
+    thirdGain:
+      lookSettings: {fileID: 11400000, guid: be1dc2be56a98684eabc0f5e57375a7a, type: 2}
+      yawAxisName: Look Orbit X
+      pitchAxisName: Look Orbit Y
+    bodyRenderer: {fileID: 2099861407}
+    bodyFollow: {fileID: 894961788}
+    smoothTarget: {fileID: 887281041}
+  sprintSettings: {fileID: 11400000, guid: d09d98c89fef4fe4683178109236fe5a, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

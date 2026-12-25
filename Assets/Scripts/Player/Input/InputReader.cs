@@ -9,6 +9,7 @@ namespace Player
     public sealed class InputReader : MonoBehaviour
     {
         [SerializeField] private MoveSequencer playerMover;
+        [SerializeField] private ViewController viewControl;
         [SerializeField] private InputActionReference moveAction;
         [SerializeField] private InputActionReference jumpAction;
         [SerializeField] private InputActionReference sprintAction;
@@ -94,7 +95,7 @@ namespace Player
 
         private void SendView(InputAction.CallbackContext callbackContext)
         {
-            playerMover.ChangeView();
+            viewControl.ChangeView();
         }
     }
 }

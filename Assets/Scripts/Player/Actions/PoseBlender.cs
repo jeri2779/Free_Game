@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Player
@@ -7,24 +8,36 @@ namespace Player
     {
         private readonly Transform rootTransform;
         private readonly Transform bodyTransform;
-        private readonly Transform smoothTarget;
         private readonly SizeCalc sizeCalc;
         private readonly Vector3 bodyOffset;
         private readonly Vector3 standingEye;
         private MovePose previousPose;
         private MovePose currentPose;
         private double lastTick;
+        private Action<Quaternion> turnModel;
 
+        public Vector3 EyePosition { get; private set; }
         public bool IsBlendDone { get; private set; }
 
-        public PoseBlender(Transform rootTransform, ViewRig viewRig, SizeCalc sizeCalc)
+        public PoseBlender(Transform rootTransform, Transform bodyTransform, Transform eyeTransform, SizeCalc sizeCalc)
         {
             this.rootTransform = rootTransform;
             this.sizeCalc = sizeCalc;
-            bodyTransform = viewRig.BodyTransform;
-            smoothTarget = viewRig.SmoothTarget;
+            this.bodyTransform = bodyTransform;
             bodyOffset = bodyTransform.localPosition;
-            standingEye = viewRig.EyeTransform.localPosition;
+            standingEye = eyeTransform.localPosition;
+            turnModel = TurnModel;
+        }
+
+        // 다른 곳에서 모델을 돌리는 동안에는 회전을 건드리지 않습니다.
+        public void HoldModel()
+        {
+            turnModel = SkipTurn;
+        }
+
+        public void FreeModel()
+        {
+            turnModel = TurnModel;
         }
 
         public MovePose ReadPose(float bodyHeight, Quaternion bodyRotation)
@@ -45,20 +58,20 @@ namespace Player
             IsBlendDone = false;
         }
 
-        public void ResetPose(MovePose nextPose, ViewMode currentView)
+        public void ResetPose(MovePose nextPose)
         {
             StorePose(nextPose, Time.fixedTimeAsDouble);
             previousPose = nextPose;
-            ApplyPose(nextPose, currentView);
+            ApplyPose(nextPose);
             IsBlendDone = true;
         }
 
-        public void UpdatePose(ViewMode currentView)
+        public void UpdatePose()
         {
             double elapsedTime = Time.timeAsDouble - lastTick;
             float blendRate = Mathf.Clamp01((float)(elapsedTime / Time.fixedDeltaTime));
             MovePose displayPose = GetPose(blendRate);
-            ApplyPose(displayPose, currentView);
+            ApplyPose(displayPose);
             IsBlendDone = blendRate >= 1f;
         }
 
@@ -71,12 +84,21 @@ namespace Player
                 Vector3.Lerp(previousPose.EyePosition, currentPose.EyePosition, blendRate));
         }
 
-        private void ApplyPose(MovePose displayPose, ViewMode currentView)
+        private void ApplyPose(MovePose displayPose)
         {
             bodyTransform.position = displayPose.BodyPosition;
-            currentView.TurnModel(displayPose.BodyRotation);
+            turnModel(displayPose.BodyRotation);
             bodyTransform.localScale = displayPose.BodyScale;
-            smoothTarget.position = displayPose.EyePosition;
+            EyePosition = displayPose.EyePosition;
+        }
+
+        private void TurnModel(Quaternion bodyRotation)
+        {
+            bodyTransform.rotation = bodyRotation;
+        }
+
+        private static void SkipTurn(Quaternion bodyRotation)
+        {
         }
     }
 }

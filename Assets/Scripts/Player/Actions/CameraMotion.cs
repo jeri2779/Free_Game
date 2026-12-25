@@ -24,11 +24,6 @@ namespace Player
             cameraOrbit.RadialAxis.Recentering.Enabled = true;
             cameraOrbit.RadialAxis.Recentering.Wait = 0f;
             cameraOrbit.RadialAxis.Recentering.Time = cameraTime;
-            ResetDistance();
-        }
-
-        public void ResetDistance()
-        {
             cameraOrbit.RadialAxis.Center = NormalScale;
         }
 

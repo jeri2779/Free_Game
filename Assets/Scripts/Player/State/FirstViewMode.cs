@@ -24,15 +24,9 @@ namespace Player
             firstPan.PanAxis.Value = lookYaw;
         }
 
-        // 카메라가 보는 쪽을 바로 봅니다.
-        public override Quaternion GetRotation(Quaternion currentRotation, Vector3 wishDirection, float deltaTime)
+        public override void TurnPlayer(MoveSequencer playerMover)
         {
-            return Quaternion.Euler(0f, LookYaw, 0f);
-        }
-
-        // 1인칭 몸 회전은 BodyFollow가 맡습니다.
-        public override void TurnModel(Quaternion bodyRotation)
-        {
+            playerMover.FollowLook();
         }
     }
 }
