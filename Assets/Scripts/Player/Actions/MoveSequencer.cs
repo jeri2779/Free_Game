@@ -19,7 +19,7 @@ namespace Player
         private MotionController motionController;
         private CrouchController crouchController;
         private TurnCalc turnCalc;
-        private Func<MoveStep, Quaternion, Quaternion> getRotation;
+        private Action<MoveStep> turnPlayer;
         private MotionAnimator motionAnimator;
         private PoseBlender poseBlender;
         private InputState currentInput;
@@ -35,11 +35,11 @@ namespace Player
             playerBody = GetComponent<CharacterController>();
             var sizeCalc = new SizeCalc(playerBody, bodyTransform.localScale, motionSettings.CrouchSettings);
             var groundController = new GroundController(playerBody, sizeCalc, solidSettings.SolidLayers);
-            motionController = new MotionController(playerBody, groundController, motionSettings);
             crouchController = new CrouchController(playerBody, sizeCalc, motionSettings, solidSettings.SolidLayers);
+            motionController = new MotionController(playerBody, groundController, crouchController, motionSettings);
 
             turnCalc = new TurnCalc(motionSettings.TurnSettings);
-            getRotation = turnCalc.GetWalkTurn;
+            turnPlayer = TurnByWalk;
             motionAnimator = new MotionAnimator(bodyAnimator, animSettings);
             poseBlender = new PoseBlender(transform, bodyTransform, eyeTransform, sizeCalc);
             loopController = new LoopController(RunMove, UpdateVisuals);
@@ -99,14 +99,14 @@ namespace Player
         // 시선 방향을 바로 봅니다. 화면의 모델은 카메라가 돌립니다.
         public void FollowLook()
         {
-            getRotation = turnCalc.GetLookTurn;
+            turnPlayer = TurnByLook;
             poseBlender.HoldModel();
         }
 
         // 걷는 쪽으로 천천히 돕니다.
         public void FollowWalk()
         {
-            getRotation = turnCalc.GetWalkTurn;
+            turnPlayer = TurnByWalk;
             poseBlender.FreeModel();
         }
 
@@ -125,8 +125,15 @@ namespace Player
         private MoveStep ReadStep()
         {
             Vector3 wishDirection = MoveCalculator.GetDirection(currentInput.MoveInput, currentInput.LookYaw);
-            return new MoveStep(currentInput, wishDirection, playerBody.isGrounded,
-                Time.fixedTimeAsDouble, Time.fixedDeltaTime);
+            return new MoveStep
+            {
+                Input = currentInput,
+                LastMotion = motionController.CurrentMotion,
+                WishDirection = wishDirection,
+                WasGrounded = playerBody.isGrounded,
+                CurrentTime = Time.fixedTimeAsDouble,
+                DeltaTime = Time.fixedDeltaTime
+            };
         }
 
         private void RunMove()
@@ -148,13 +155,19 @@ namespace Player
         {
             motionController.UpdatePlace(moveStep);
             crouchController.UpdateCrouch(moveStep.Input.WantsCrouch, motionController.CurrentPlace.LiftRate);
-            motionController.MovePlayer(moveStep, crouchController.WalkSpeed, crouchController.SprintRate);
-            TurnPlayer(moveStep);
+            motionController.MovePlayer(moveStep);
+            turnPlayer(moveStep);
         }
 
-        private void TurnPlayer(MoveStep moveStep)
+        private void TurnByLook(MoveStep moveStep)
         {
-            Quaternion nextRotation = getRotation(moveStep, motionController.BodyRotation);
+            Quaternion nextRotation = turnCalc.GetLookTurn(moveStep);
+            motionController.TurnBody(nextRotation);
+        }
+
+        private void TurnByWalk(MoveStep moveStep)
+        {
+            Quaternion nextRotation = turnCalc.GetWalkTurn(moveStep, motionController.BodyRotation);
             motionController.TurnBody(nextRotation);
         }
 

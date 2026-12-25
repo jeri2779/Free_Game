@@ -1,4 +1,3 @@
-using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Player
@@ -7,15 +6,17 @@ namespace Player
     public abstract class ViewMode
     {
         protected readonly ViewRig viewRig;
+        protected readonly MoveSequencer playerMover;
 
         public abstract float LookYaw { get; }
         protected abstract bool FollowsCamera { get; }
         protected abstract int CameraPriority { get; }
         protected abstract ShadowCastingMode BodyShadow { get; }
 
-        protected ViewMode(ViewRig viewRig)
+        protected ViewMode(ViewRig viewRig, MoveSequencer playerMover)
         {
             this.viewRig = viewRig;
+            this.playerMover = playerMover;
         }
 
         public void ApplyView()
@@ -25,9 +26,9 @@ namespace Player
             viewRig.BodyRenderer.shadowCastingMode = BodyShadow;
         }
 
-        public abstract void OpenView(float lookYaw, Vector3 eyePosition);
+        public abstract void OpenView(float lookYaw);
 
         // 캐릭터가 시선을 따라갈지, 걷는 쪽을 볼지 정합니다.
-        public abstract void TurnPlayer(MoveSequencer playerMover);
+        public abstract void TurnPlayer();
     }
 }

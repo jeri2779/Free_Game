@@ -1,5 +1,4 @@
 using Unity.Cinemachine;
-using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Player
@@ -14,17 +13,17 @@ namespace Player
         protected override int CameraPriority => FrontPriority;
         protected override ShadowCastingMode BodyShadow => ShadowCastingMode.ShadowsOnly;
 
-        public FirstViewMode(ViewRig viewRig) : base(viewRig)
+        public FirstViewMode(ViewRig viewRig, MoveSequencer playerMover) : base(viewRig, playerMover)
         {
             firstPan = viewRig.FirstCamera.GetComponent<CinemachinePanTilt>();
         }
 
-        public override void OpenView(float lookYaw, Vector3 eyePosition)
+        public override void OpenView(float lookYaw)
         {
             firstPan.PanAxis.Value = lookYaw;
         }
 
-        public override void TurnPlayer(MoveSequencer playerMover)
+        public override void TurnPlayer()
         {
             playerMover.FollowLook();
         }

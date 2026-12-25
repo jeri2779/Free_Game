@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Player
 {
     // 서기, 앉기는 여기서만 바꿉니다.
-    public sealed class CrouchController
+    public sealed class CrouchController : IPoseSpeed
     {
         // 자세 하나의 값입니다.
         private sealed class BodyPose
@@ -12,7 +12,7 @@ namespace Player
             public float BodyHeight;
             public float WalkSpeed;
             public float SprintRate;
-            public Func<bool, float, Action<float>> PickChange;
+            public Func<bool, Action> PickChange;
         }
 
         private readonly CharacterController playerBody;
@@ -21,6 +21,7 @@ namespace Player
         private readonly BodyPose standPose;
         private readonly BodyPose crouchPose;
         private BodyPose currentPose;
+        private float currentLift;
 
         public float WalkSpeed => currentPose.WalkSpeed;
 
@@ -53,12 +54,13 @@ namespace Player
 
         public void UpdateCrouch(bool wantsCrouch, float liftRate)
         {
-            Action<float> nextChange = currentPose.PickChange(wantsCrouch, liftRate);
-            nextChange(liftRate);
+            currentLift = liftRate;
+            Action nextChange = currentPose.PickChange(wantsCrouch);
+            nextChange();
         }
 
         // 서 있을 때: 앉을까?
-        private Action<float> PickFromStand(bool wantsCrouch, float liftRate)
+        private Action PickFromStand(bool wantsCrouch)
         {
             if (wantsCrouch)
             {
@@ -69,14 +71,14 @@ namespace Player
         }
 
         // 앉아 있을 때: 일어설까? 머리 위가 막혔으면 기다립니다.
-        private Action<float> PickFromCrouch(bool wantsCrouch, float liftRate)
+        private Action PickFromCrouch(bool wantsCrouch)
         {
             if (wantsCrouch)
             {
                 return KeepPose;
             }
 
-            if (IsBlocked(liftRate))
+            if (IsBlocked())
             {
                 return WaitStand;
             }
@@ -84,29 +86,29 @@ namespace Player
             return StandUp;
         }
 
-        private void KeepPose(float liftRate)
+        private void KeepPose()
         {
             WaitingStand = false;
         }
 
-        private void WaitStand(float liftRate)
+        private void WaitStand()
         {
             WaitingStand = true;
         }
 
-        private void CrouchDown(float liftRate)
+        private void CrouchDown()
         {
-            ChangePose(crouchPose, liftRate);
+            ChangePose(crouchPose);
         }
 
-        private void StandUp(float liftRate)
+        private void StandUp()
         {
-            ChangePose(standPose, liftRate);
+            ChangePose(standPose);
         }
 
-        private void ChangePose(BodyPose nextPose, float liftRate)
+        private void ChangePose(BodyPose nextPose)
         {
-            Vector3 poseShift = sizeCalc.GetPoseShift(currentPose.BodyHeight, nextPose.BodyHeight, liftRate);
+            Vector3 poseShift = sizeCalc.GetPoseShift(currentPose.BodyHeight, nextPose.BodyHeight, currentLift);
             currentPose = nextPose;
             WaitingStand = false;
             playerBody.height = nextPose.BodyHeight;
@@ -115,9 +117,9 @@ namespace Player
             Physics.SyncTransforms();
         }
 
-        private bool IsBlocked(float liftRate)
+        private bool IsBlocked()
         {
-            Vector3 standShift = sizeCalc.GetPoseShift(crouchPose.BodyHeight, standPose.BodyHeight, liftRate);
+            Vector3 standShift = sizeCalc.GetPoseShift(crouchPose.BodyHeight, standPose.BodyHeight, currentLift);
             Vector3 standPosition = playerBody.transform.position + standShift;
             Vector3 standBottom = sizeCalc.GetFootCenter(standPosition);
             Vector3 standTop = sizeCalc.GetStandTop(standPosition);

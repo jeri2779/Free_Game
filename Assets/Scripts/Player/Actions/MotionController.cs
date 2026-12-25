@@ -14,14 +14,15 @@ namespace Player
         public PlaceState CurrentPlace { get; private set; }
         public MotionResult CurrentMotion { get; private set; }
         public Quaternion BodyRotation { get; private set; }
-        public bool NeedsMovement { get; private set; }
+        public bool NeedsMovement => CurrentMotion.KeepsMoving;
 
-        public MotionController(CharacterController playerBody, GroundController groundController, MotionSettings settings)
+        public MotionController(CharacterController playerBody, GroundController groundController,
+            IPoseSpeed poseSpeed, MotionSettings settings)
         {
             this.playerBody = playerBody;
             var moveCalc = new MoveCalculator(settings);
             fallCalc = new JumpFallCalc(settings.JumpSettings, settings.GravitySettings);
-            groundState = new GroundState(moveCalc, fallCalc, groundController);
+            groundState = new GroundState(moveCalc, fallCalc, groundController, poseSpeed);
             jumpState = new JumpState(moveCalc, fallCalc);
             airState = new AirState(moveCalc, fallCalc);
             CurrentPlace = airState;
@@ -31,9 +32,12 @@ namespace Player
         public void ResetMovement()
         {
             // 공중에서 다시 켜더라도 점프와 낙하는 이어갑니다.
-            CurrentMotion = new MotionResult(Vector3.zero, CurrentMotion.VerticalSpeed, 0f,
-                CurrentMotion.TouchesGround, CurrentMotion.GroundTime, CurrentMotion.UsedJump);
-            NeedsMovement = false;
+            MotionResult nextMotion = CurrentMotion;
+            nextMotion.WalkVelocity = Vector3.zero;
+            nextMotion.WalkSpeed = 0f;
+            nextMotion.SprintRate = 0f;
+            nextMotion.KeepsMoving = false;
+            CurrentMotion = nextMotion;
         }
 
         public void UpdatePlace(MoveStep moveStep)
@@ -41,23 +45,22 @@ namespace Player
             CurrentPlace = PickPlace(moveStep);
         }
 
-        public void MovePlayer(MoveStep moveStep, float walkSpeed, float poseSprint)
+        public void MovePlayer(MoveStep moveStep)
         {
-            // 셋 중 하나라도 0이면 대시가 되지 않습니다. (키, 자세, 땅)
-            float sprintRate = moveStep.Input.SprintRate * poseSprint * CurrentPlace.SprintRate;
-            Vector3 walkVelocity = CurrentPlace.GetWalk(moveStep, CurrentMotion, walkSpeed, sprintRate);
-            float verticalSpeed = CurrentPlace.GetFall(CurrentMotion.VerticalSpeed, moveStep.DeltaTime);
-            Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, moveStep.DeltaTime);
+            CurrentMotion = CurrentPlace.PlanMove(moveStep);
+            Vector3 moveDelta = CurrentMotion.GetDistance(moveStep.DeltaTime);
             playerBody.Move(moveDelta);
-
-            // 지면 보정이 속도를 덮어쓰기 전에 수평 이동만 읽습니다.
-            Vector3 actualWalk = Vector3.ProjectOnPlane(playerBody.velocity, Vector3.up);
-            double groundTime = CurrentPlace.GetGroundTime(CurrentMotion.GroundTime, moveStep.CurrentTime);
-            double? usedJump = CurrentPlace.GetUsedJump(moveStep.Input.JumpTime, CurrentMotion.UsedJump);
-            CurrentMotion = new MotionResult(actualWalk, verticalSpeed, sprintRate,
-                CurrentPlace.TouchesGround, groundTime, usedJump);
-            NeedsMovement = CurrentPlace.KeepsMoving(moveStep, walkVelocity);
+            StoreWalk();
             CurrentPlace.FinishMove();
+        }
+
+        // 벽에 막히면 계획보다 느려집니다. 지면 보정 전에 실제 속도를 읽습니다.
+        private void StoreWalk()
+        {
+            MotionResult nextMotion = CurrentMotion;
+            nextMotion.WalkVelocity = Vector3.ProjectOnPlane(playerBody.velocity, Vector3.up);
+            nextMotion.WalkSpeed = nextMotion.WalkVelocity.magnitude;
+            CurrentMotion = nextMotion;
         }
 
         // 시점을 바꾼 순간의 카메라 방향에서 다음 이동을 시작합니다.
@@ -85,7 +88,7 @@ namespace Player
 
         private PlaceState PickGround(MoveStep moveStep)
         {
-            if (fallCalc.IsJumpReady(moveStep.Input.JumpTime, CurrentMotion.UsedJump, moveStep.CurrentTime))
+            if (fallCalc.IsJumpReady(moveStep))
             {
                 return jumpState;
             }

@@ -20,16 +20,11 @@ namespace Player
         }
 
         // 대시하지 않으면 걷기 속도, 대시하면 대시 속도까지 조금씩 올린 속도를 계산한다
-        public float GetTargetSpeed(float walkSpeed, float sprintRate, float currentSpeed, float deltaTime)
+        public float GetTargetSpeed(MoveStep moveStep, float walkSpeed, float sprintRate)
         {
             float speedLimit = Mathf.Lerp(walkSpeed, sprintSpeed, sprintRate);
-            float startSpeed = Mathf.Max(currentSpeed, walkSpeed);
-            return Mathf.Min(startSpeed + reachRate * deltaTime, speedLimit);
-        }
-
-        public static Vector3 GetDistance(Vector3 walkVelocity, float verticalSpeed, float deltaTime)
-        {
-            return (walkVelocity + Vector3.up * verticalSpeed) * deltaTime;
+            float startSpeed = Mathf.Max(moveStep.LastMotion.WalkSpeed, walkSpeed);
+            return Mathf.Min(startSpeed + reachRate * moveStep.DeltaTime, speedLimit);
         }
 
         public static Vector3 GetDirection(Vector2 moveInput, float lookYaw)
@@ -45,35 +40,38 @@ namespace Player
         }
 
         // 마찰로 줄인 뒤 목표 속도까지 땅 가속한 걷기 속도를 계산한다
-        public Vector3 GetGroundWalk(MotionResult previousMotion, Vector3 wishDirection, float targetSpeed, float deltaTime)
+        public Vector3 GetGroundWalk(MoveStep moveStep, float targetSpeed)
         {
-            Vector3 frictionVelocity = ReduceByFriction(previousMotion.ActualWalk, previousMotion.WalkSpeed, deltaTime);
-            return AccelerateVelocity(frictionVelocity, wishDirection, targetSpeed, groundSettings.GroundAcceleration, deltaTime);
+            Vector3 frictionVelocity = ReduceByFriction(moveStep);
+            return AccelerateVelocity(moveStep, frictionVelocity, targetSpeed, groundSettings.GroundAcceleration);
         }
 
         // 공중 가속 뒤 속도 상한을 넘지 않는 걷기 속도를 계산한다
-        public Vector3 GetAirWalk(MotionResult previousMotion, Vector3 wishDirection, float deltaTime)
+        public Vector3 GetAirWalk(MoveStep moveStep)
         {
-            Vector3 airVelocity = AccelerateVelocity(previousMotion.ActualWalk, wishDirection, airSettings.AirPushLimit, airSettings.AirAcceleration, deltaTime);
+            Vector3 lastVelocity = moveStep.LastMotion.WalkVelocity;
+            Vector3 airVelocity = AccelerateVelocity(moveStep, lastVelocity, airSettings.AirPushLimit, airSettings.AirAcceleration);
             return Vector3.ClampMagnitude(airVelocity, airSettings.AirSpeedLimit);
         }
 
         // 땅 마찰로 줄어든 걷기 속도를 계산한다 (멈춤 기준 속도보다 느리면 그 기준으로 더 세게 멈춘다)
-        private Vector3 ReduceByFriction(Vector3 currentVelocity, float currentSpeed, float deltaTime)
+        private Vector3 ReduceByFriction(MoveStep moveStep)
         {
+            float currentSpeed = moveStep.LastMotion.WalkSpeed;
             float controlSpeed = Mathf.Max(currentSpeed, groundSettings.StopSpeed);
-            float reducedSpeed = Mathf.Max(currentSpeed - controlSpeed * groundSettings.GroundFriction * deltaTime, 0f);
-            return GetUnitVector(currentVelocity, currentSpeed) * reducedSpeed;
+            float reducedSpeed = Mathf.Max(currentSpeed - controlSpeed * groundSettings.GroundFriction * moveStep.DeltaTime, 0f);
+            return GetUnitVector(moveStep.LastMotion.WalkVelocity, currentSpeed) * reducedSpeed;
         }
 
         // 가고 싶은 방향으로 아직 모자란 속도만큼만 더한 속도를 계산한다 (소스 엔진 Accelerate)
-        private Vector3 AccelerateVelocity(Vector3 currentVelocity, Vector3 wishDirection, float wishSpeedLimit, float accelerationStrength, float deltaTime)
+        private Vector3 AccelerateVelocity(MoveStep moveStep, Vector3 currentVelocity, float speedLimit, float pushStrength)
         {
+            Vector3 wishDirection = moveStep.WishDirection;
             float inputStrength = wishDirection.magnitude;
             Vector3 unitDirection = GetUnitVector(wishDirection, inputStrength);
             float alignedSpeed = Vector3.Dot(currentVelocity, unitDirection);
-            float missingSpeed = Mathf.Max(wishSpeedLimit * inputStrength - alignedSpeed, 0f);
-            float addableSpeed = accelerationStrength * groundSettings.MoveSpeed * inputStrength * deltaTime;
+            float missingSpeed = Mathf.Max(speedLimit * inputStrength - alignedSpeed, 0f);
+            float addableSpeed = pushStrength * groundSettings.MoveSpeed * inputStrength * moveStep.DeltaTime;
             return currentVelocity + unitDirection * Mathf.Min(addableSpeed, missingSpeed);
         }
 

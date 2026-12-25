@@ -13,10 +13,11 @@ namespace Player
         private readonly Vector3 standingEye;
         private MovePose previousPose;
         private MovePose currentPose;
+        private MovePose displayPose;
         private double lastTick;
-        private Action<Quaternion> turnModel;
+        private Action turnModel;
 
-        public Vector3 EyePosition { get; private set; }
+        public Vector3 EyePosition => displayPose.EyePosition;
         public bool IsBlendDone { get; private set; }
 
         public PoseBlender(Transform rootTransform, Transform bodyTransform, Transform eyeTransform, SizeCalc sizeCalc)
@@ -70,8 +71,8 @@ namespace Player
         {
             double elapsedTime = Time.timeAsDouble - lastTick;
             float blendRate = Mathf.Clamp01((float)(elapsedTime / Time.fixedDeltaTime));
-            MovePose displayPose = GetPose(blendRate);
-            ApplyPose(displayPose);
+            MovePose blendPose = GetPose(blendRate);
+            ApplyPose(blendPose);
             IsBlendDone = blendRate >= 1f;
         }
 
@@ -84,20 +85,20 @@ namespace Player
                 Vector3.Lerp(previousPose.EyePosition, currentPose.EyePosition, blendRate));
         }
 
-        private void ApplyPose(MovePose displayPose)
+        private void ApplyPose(MovePose nextPose)
         {
+            displayPose = nextPose;
             bodyTransform.position = displayPose.BodyPosition;
-            turnModel(displayPose.BodyRotation);
+            turnModel();
             bodyTransform.localScale = displayPose.BodyScale;
-            EyePosition = displayPose.EyePosition;
         }
 
-        private void TurnModel(Quaternion bodyRotation)
+        private void TurnModel()
         {
-            bodyTransform.rotation = bodyRotation;
+            bodyTransform.rotation = displayPose.BodyRotation;
         }
 
-        private static void SkipTurn(Quaternion bodyRotation)
+        private static void SkipTurn()
         {
         }
     }

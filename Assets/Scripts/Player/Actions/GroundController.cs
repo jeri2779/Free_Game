@@ -12,6 +12,7 @@ namespace Player
         private readonly float bodyRadius;
         private readonly float probeDistance;
         private readonly float slopeLimit;
+        private Vector3? groundShift;
 
         public GroundController(CharacterController playerBody, SizeCalc sizeCalc, LayerMask solidLayers)
         {
@@ -25,12 +26,12 @@ namespace Player
 
         public void AdjustGround()
         {
-            Vector3? groundShift = GetGroundShift();
-            Action<Vector3?> nextStep = PickStep(groundShift);
-            nextStep(groundShift);
+            groundShift = GetGroundShift();
+            Action nextStep = PickStep();
+            nextStep();
         }
 
-        private Action<Vector3?> PickStep(Vector3? groundShift)
+        private Action PickStep()
         {
             if (groundShift.HasValue)
             {
@@ -40,12 +41,12 @@ namespace Player
             return SkipStep;
         }
 
-        private void StepDown(Vector3? groundShift)
+        private void StepDown()
         {
             playerBody.Move(groundShift.Value);
         }
 
-        private static void SkipStep(Vector3? groundShift)
+        private static void SkipStep()
         {
         }
 

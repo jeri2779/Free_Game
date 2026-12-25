@@ -8,42 +8,34 @@ namespace Player
         private readonly MoveCalculator moveCalc;
         private readonly JumpFallCalc fallCalc;
         private readonly GroundController groundController;
+        private readonly IPoseSpeed poseSpeed;
 
-        public override bool TouchesGround => true;
         public override float LiftRate => 0f;
-        public override float SprintRate => 1f;
 
-        public GroundState(MoveCalculator moveCalc, JumpFallCalc fallCalc, GroundController groundController)
+        public GroundState(MoveCalculator moveCalc, JumpFallCalc fallCalc, GroundController groundController,
+            IPoseSpeed poseSpeed)
         {
             this.moveCalc = moveCalc;
             this.fallCalc = fallCalc;
             this.groundController = groundController;
+            this.poseSpeed = poseSpeed;
         }
 
-        public override Vector3 GetWalk(MoveStep moveStep, MotionResult lastMotion, float walkSpeed, float sprintRate)
+        public override MotionResult PlanMove(MoveStep moveStep)
         {
-            float targetSpeed = moveCalc.GetTargetSpeed(walkSpeed, sprintRate, lastMotion.WalkSpeed, moveStep.DeltaTime);
-            return moveCalc.GetGroundWalk(lastMotion, moveStep.WishDirection, targetSpeed, moveStep.DeltaTime);
-        }
+            // 둘 중 하나라도 0이면 대시가 되지 않습니다. (키, 자세)
+            float sprintRate = moveStep.Input.SprintRate * poseSpeed.SprintRate;
+            float targetSpeed = moveCalc.GetTargetSpeed(moveStep, poseSpeed.WalkSpeed, sprintRate);
+            Vector3 walkVelocity = moveCalc.GetGroundWalk(moveStep, targetSpeed);
 
-        public override float GetFall(float currentSpeed, float deltaTime)
-        {
-            return fallCalc.GetGroundFall(currentSpeed, deltaTime);
-        }
-
-        public override double GetGroundTime(double lastGroundTime, double currentTime)
-        {
-            return currentTime;
-        }
-
-        public override bool KeepsMoving(MoveStep moveStep, Vector3 walkVelocity)
-        {
-            return moveStep.WishDirection != Vector3.zero || walkVelocity != Vector3.zero;
-        }
-
-        public override double? GetUsedJump(double? pressTime, double? usedJump)
-        {
-            return usedJump;
+            MotionResult nextMotion = moveStep.LastMotion;
+            nextMotion.WalkVelocity = walkVelocity;
+            nextMotion.VerticalSpeed = fallCalc.GetGroundFall(moveStep);
+            nextMotion.SprintRate = sprintRate;
+            nextMotion.TouchesGround = true;
+            nextMotion.GroundTime = moveStep.CurrentTime;
+            nextMotion.KeepsMoving = moveStep.WishDirection != Vector3.zero || walkVelocity != Vector3.zero;
+            return nextMotion;
         }
 
         public override void FinishMove()

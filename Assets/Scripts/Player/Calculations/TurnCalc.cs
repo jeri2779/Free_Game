@@ -13,7 +13,7 @@ namespace Player
         }
 
         // 시선 방향을 바로 본다
-        public Quaternion GetLookTurn(MoveStep moveStep, Quaternion currentRotation)
+        public Quaternion GetLookTurn(MoveStep moveStep)
         {
             return Quaternion.Euler(0f, moveStep.Input.LookYaw, 0f);
         }

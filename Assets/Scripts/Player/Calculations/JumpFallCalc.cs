@@ -22,28 +22,29 @@ namespace Player
         }
 
         // 새로 눌렀고 방금 눌렀으면 점프한다. 누른 적이 없으면 비교 결과가 거짓이다
-        public bool IsJumpReady(double? pressTime, double? usedJump, double currentTime)
+        public bool IsJumpReady(MoveStep moveStep)
         {
-            bool isNewPress = pressTime != usedJump;
-            bool isRecent = currentTime - pressTime <= jumpSettings.JumpBufferTime;
+            double? pressTime = moveStep.Input.JumpTime;
+            bool isNewPress = pressTime != moveStep.LastMotion.UsedJump;
+            bool isRecent = moveStep.CurrentTime - pressTime <= jumpSettings.JumpBufferTime;
             return isNewPress && isRecent;
         }
 
         // 내려가는 중이면 바닥 붙임 속도, 올라가는 중이면 중력을 더한 속도를 계산한다
-        public float GetGroundFall(float currentVelocity, float deltaTime)
+        public float GetGroundFall(MoveStep moveStep)
         {
-            if (currentVelocity < 0f)
+            if (moveStep.LastMotion.VerticalSpeed < 0f)
             {
                 return gravitySettings.GroundStickSpeed;
             }
 
-            return GetAirFall(currentVelocity, deltaTime);
+            return GetAirFall(moveStep);
         }
 
         // 중력을 더한 속도를 계산한다
-        public float GetAirFall(float currentVelocity, float deltaTime)
+        public float GetAirFall(MoveStep moveStep)
         {
-            return currentVelocity + gravitySettings.GravityAcceleration * deltaTime;
+            return moveStep.LastMotion.VerticalSpeed + gravitySettings.GravityAcceleration * moveStep.DeltaTime;
         }
     }
 }
