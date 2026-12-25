@@ -3,7 +3,7 @@ using UnityEngine.LowLevel;
 
 namespace Player
 {
-    // 이동 중, 보간 중, 멈춤은 여기서만 바꿉니다. 멈추면 우리 코드는 한 번도 불리지 않습니다.
+    // 이동 중, 보간 중, 멈춤, 꺼짐은 여기서만 바꿉니다. 멈추면 우리 코드는 한 번도 불리지 않습니다.
     public sealed class LoopController
     {
         // 단계 하나가 불렸을 때 할 일입니다.
@@ -19,6 +19,7 @@ namespace Player
         private readonly LoopPhase movingPhase;
         private readonly LoopPhase blendPhase;
         private readonly LoopPhase idlePhase;
+        private readonly LoopPhase offPhase;
         private LoopPhase currentPhase;
         private bool needsMove;
         private bool isBlendDone;
@@ -50,7 +51,15 @@ namespace Player
                 StartLoop = EnterMoving,
                 PickPhase = PickIdle
             };
-            currentPhase = idlePhase;
+            offPhase = new LoopPhase
+            {
+                GetLoop = loopCalc.GetIdleLoop,
+                RunTick = SkipLoop,
+                RunFrame = SkipLoop,
+                StartLoop = SkipLoop,
+                PickPhase = PickIdle
+            };
+            currentPhase = offPhase;
         }
 
         public void StartLoops()
@@ -59,9 +68,16 @@ namespace Player
             currentPhase.StartLoop();
         }
 
-        public void StopLoops()
+        public void EnableLoops()
         {
-            EnterIdle();
+            needsMove = true;
+            EnterMoving();
+        }
+
+        // 꺼져 있는 동안에는 입력이 와도 움직이지 않습니다.
+        public void DisableLoops()
+        {
+            ChangePhase(offPhase);
         }
 
         public void FinishTick(bool shouldRunMove)
