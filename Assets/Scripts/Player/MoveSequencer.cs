@@ -141,9 +141,9 @@ namespace Player
         // 접지 상태와 이동 모드는 여기서만 정하고 뒤에서는 결과만 읽습니다.
         private MoveState ReadState(InputState inputState, bool wantsCrouch, MoveStep moveStep)
         {
-            MoveMode moveMode = StateCalc.GetMode(inputState, wantsCrouch, crouchController.WaitingStand);
             bool startsJump = motionController.CanJump(inputState, moveStep);
             bool isGroundMove = moveStep.WasGrounded && !startsJump;
+            MoveMode moveMode = StateCalc.GetMode(inputState, wantsCrouch, crouchController.WaitingStand, isGroundMove);
             return new MoveState(moveMode, startsJump, isGroundMove);
         }
 

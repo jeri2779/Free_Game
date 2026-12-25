@@ -9,15 +9,15 @@ namespace Player
             return inputState.IsCrouchHeld && !inputState.IsSprintHeld;
         }
 
-        // 일어설 자리를 기다리는 동안에는 앉기를 유지한다
-        public static MoveMode GetMode(InputState inputState, bool wantsCrouch, bool waitingStand)
+        // 일어설 자리를 기다리는 동안에는 앉기를 유지하고, 달리기는 땅에서만 한다
+        public static MoveMode GetMode(InputState inputState, bool wantsCrouch, bool waitingStand, bool isGroundMove)
         {
             if (wantsCrouch || waitingStand)
             {
                 return MoveMode.Crouch;
             }
 
-            if (inputState.IsSprintHeld && inputState.MoveInput.y > 0f)
+            if (isGroundMove && inputState.IsSprintHeld && inputState.MoveInput.y > 0f)
             {
                 return MoveMode.Sprint;
             }
