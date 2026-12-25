@@ -27,9 +27,7 @@ namespace Player
 
         public abstract void OpenView(float lookYaw, Vector3 eyePosition);
 
-        // 캐릭터가 볼 방향입니다.
-        public abstract Quaternion GetRotation(Quaternion currentRotation, Vector3 wishDirection, float deltaTime);
-
-        public abstract void TurnModel(Quaternion bodyRotation);
+        // 캐릭터가 시선을 따라갈지, 걷는 쪽을 볼지 정합니다.
+        public abstract void TurnPlayer(MoveSequencer playerMover);
     }
 }

@@ -8,7 +8,8 @@ namespace Player
     public class MoveSequencer : MonoBehaviour
     {
         [SerializeField] private MotionSettings motionSettings;
-        [SerializeField] private ViewRig viewRig;
+        [SerializeField] private Transform bodyTransform;
+        [SerializeField] private Transform eyeTransform;
         [SerializeField] private AnimSettings animSettings;
         [SerializeField] private SolidSettings solidSettings;
         [SerializeField] private Animator bodyAnimator;
@@ -17,56 +18,49 @@ namespace Player
         private LoopController loopController;
         private MotionController motionController;
         private CrouchController crouchController;
-        private ViewController viewController;
-        private CameraMotion cameraMotion;
+        private TurnCalc turnCalc;
+        private Func<MoveStep, Quaternion, Quaternion> getRotation;
         private MotionAnimator motionAnimator;
         private PoseBlender poseBlender;
         private InputState currentInput;
-        private Action turnView = SkipView;
+
+        public event Action MoveStarted;
+        public event Action<MotionResult> MoveFinished;
+        public event Action<Vector3> PoseShown;
 
         private bool ShouldRunMove => motionController.NeedsMovement || crouchController.WaitingStand;
 
         private void Awake()
         {
             playerBody = GetComponent<CharacterController>();
-            var sizeCalc = new SizeCalc(playerBody, viewRig.BodyTransform.localScale, motionSettings.CrouchSettings);
+            var sizeCalc = new SizeCalc(playerBody, bodyTransform.localScale, motionSettings.CrouchSettings);
             var groundController = new GroundController(playerBody, sizeCalc, solidSettings.SolidLayers);
             motionController = new MotionController(playerBody, groundController, motionSettings);
             crouchController = new CrouchController(playerBody, sizeCalc, motionSettings, solidSettings.SolidLayers);
 
-            viewController = new ViewController(viewRig, motionSettings.TurnSettings);
-            cameraMotion = new CameraMotion(viewRig.CameraOrbit, motionSettings.SprintSettings);
+            turnCalc = new TurnCalc(motionSettings.TurnSettings);
+            getRotation = turnCalc.GetWalkTurn;
             motionAnimator = new MotionAnimator(bodyAnimator, animSettings);
-            poseBlender = new PoseBlender(transform, viewRig, sizeCalc);
+            poseBlender = new PoseBlender(transform, bodyTransform, eyeTransform, sizeCalc);
             loopController = new LoopController(RunMove, UpdateVisuals);
-        }
-
-        private void Start()
-        {
-            viewController.StartView();
         }
 
         private void OnEnable()
         {
-            viewController.CurrentView.ApplyView();
-            cameraMotion.EnableCamera();
             motionAnimator.EnableAnimation();
-            MovePose movePose = ReadPose();
-            poseBlender.ResetPose(movePose, viewController.CurrentView);
+            ResetPose();
 
             // 꺼져 있는 동안 누른 점프는 버립니다.
             currentInput = currentInput.WithJump(null);
-            turnView = TurnView;
             loopController.EnableLoops();
         }
 
         private void OnDisable()
         {
-            turnView = SkipView;
             loopController.DisableLoops();
             motionController.ResetMovement();
-            cameraMotion.ResetDistance();
             motionAnimator.StopWalking();
+            MoveFinished?.Invoke(motionController.CurrentMotion);
         }
 
         // 키보드, 서버 어디서 온 입력이든 여기로 받습니다.
@@ -76,26 +70,51 @@ namespace Player
             loopController.StartLoops();
         }
 
-        public void ChangeView()
+        // 보는 방향은 카메라, 서버 어디서 온 것이든 여기로 받습니다.
+        public void StoreLook(float lookYaw)
         {
-            turnView();
+            currentInput = currentInput.WithLook(lookYaw);
         }
 
-        // 꺼져 있으면 시점을 바꾸지 않습니다.
-        private static void SkipView()
+        // 다음 이동을 이 방향에서 시작합니다.
+        public void TurnToLook(float lookYaw)
         {
-        }
-
-        private void TurnView()
-        {
-            // 캐릭터는 다음 이동에서 돌고, 화면은 그 전에 카메라 방향을 보여 줍니다.
-            float lookYaw = viewController.CurrentView.LookYaw;
             Quaternion lookRotation = Quaternion.Euler(0f, lookYaw, 0f);
             motionController.StoreView(lookRotation);
+        }
+
+        public Vector3 ReadEye()
+        {
             MovePose movePose = ReadPose();
-            viewController.ChangeView(lookYaw, movePose.EyePosition);
-            poseBlender.ResetPose(movePose, viewController.CurrentView);
+            return movePose.EyePosition;
+        }
+
+        // 보간하지 않고 지금 자세를 바로 보여 줍니다.
+        public void ResetDisplay()
+        {
+            ResetPose();
             loopController.StartLoops();
+        }
+
+        // 시선 방향을 바로 봅니다. 화면의 모델은 카메라가 돌립니다.
+        public void FollowLook()
+        {
+            getRotation = turnCalc.GetLookTurn;
+            poseBlender.HoldModel();
+        }
+
+        // 걷는 쪽으로 천천히 돕니다.
+        public void FollowWalk()
+        {
+            getRotation = turnCalc.GetWalkTurn;
+            poseBlender.FreeModel();
+        }
+
+        private void ResetPose()
+        {
+            MovePose movePose = ReadPose();
+            poseBlender.ResetPose(movePose);
+            PoseShown?.Invoke(poseBlender.EyePosition);
         }
 
         private MovePose ReadPose()
@@ -105,21 +124,14 @@ namespace Player
 
         private MoveStep ReadStep()
         {
-            InputState inputState = ReadInput();
-            Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
-            return new MoveStep(inputState, wishDirection, playerBody.isGrounded,
+            Vector3 wishDirection = MoveCalculator.GetDirection(currentInput.MoveInput, currentInput.LookYaw);
+            return new MoveStep(currentInput, wishDirection, playerBody.isGrounded,
                 Time.fixedTimeAsDouble, Time.fixedDeltaTime);
-        }
-
-        // 마우스만 움직이면 입력 이벤트가 오지 않아 이동할 때마다 카메라 좌우 각도를 새로 읽습니다.
-        private InputState ReadInput()
-        {
-            float lookYaw = viewController.CurrentView.LookYaw;
-            return currentInput.WithLook(lookYaw);
         }
 
         private void RunMove()
         {
+            MoveStarted?.Invoke();
             MoveStep moveStep = ReadStep();
             RunMovement(moveStep);
             StorePose(moveStep.CurrentTime);
@@ -142,16 +154,14 @@ namespace Player
 
         private void TurnPlayer(MoveStep moveStep)
         {
-            ViewMode currentView = viewController.CurrentView;
-            Quaternion nextRotation = currentView.GetRotation(motionController.BodyRotation,
-                moveStep.WishDirection, moveStep.DeltaTime);
+            Quaternion nextRotation = getRotation(moveStep, motionController.BodyRotation);
             motionController.TurnBody(nextRotation);
         }
 
         private void UpdateDisplay(MotionResult motionResult, MoveStep moveStep)
         {
-            cameraMotion.UpdateCamera(motionResult);
             motionAnimator.UpdateAnimation(motionResult, moveStep.CurrentTime);
+            MoveFinished?.Invoke(motionResult);
         }
 
         private void StorePose(double currentTime)
@@ -162,7 +172,8 @@ namespace Player
 
         private void UpdateVisuals()
         {
-            poseBlender.UpdatePose(viewController.CurrentView);
+            poseBlender.UpdatePose();
+            PoseShown?.Invoke(poseBlender.EyePosition);
             loopController.FinishFrame(poseBlender.IsBlendDone);
         }
     }

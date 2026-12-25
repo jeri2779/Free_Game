@@ -9,7 +9,6 @@ namespace Player
     public sealed class ViewRig
     {
         [SerializeField] private Transform cameraTransform;
-        [SerializeField] private Transform bodyTransform;
         [SerializeField] private CinemachineOrbitalFollow cameraOrbit;
         [SerializeField] private CinemachineCamera firstCamera;
         [SerializeField] private CinemachineCamera thirdCamera;
@@ -18,10 +17,8 @@ namespace Player
         [SerializeField] private Renderer bodyRenderer;
         [SerializeField] private RotationConstraint bodyFollow;
         [SerializeField] private Transform smoothTarget;
-        [SerializeField] private Transform eyeTransform;
 
         public Transform CameraTransform => cameraTransform;
-        public Transform BodyTransform => bodyTransform;
         public CinemachineOrbitalFollow CameraOrbit => cameraOrbit;
         public CinemachineCamera FirstCamera => firstCamera;
         public CinemachineCamera ThirdCamera => thirdCamera;
@@ -30,6 +27,5 @@ namespace Player
         public Renderer BodyRenderer => bodyRenderer;
         public RotationConstraint BodyFollow => bodyFollow;
         public Transform SmoothTarget => smoothTarget;
-        public Transform EyeTransform => eyeTransform;
     }
 }
