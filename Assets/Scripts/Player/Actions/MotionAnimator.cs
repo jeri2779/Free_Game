@@ -45,17 +45,16 @@ namespace Player
             float moveSpeed = motionResult.WalkSpeed;
             float playRate = Mathf.Max(animSettings.FootRateCurve.Evaluate(moveSpeed),
                 moveSpeed / animSettings.RunClipSpeed);
-            bool isRising = motionResult.VerticalSpeed > 0f;
             bool isFreeFall = currentTime - motionResult.GroundTime > animSettings.FallDelay;
-            ApplyAnimation(moveSpeed, playRate, isRising, motionResult.TouchesGround, isFreeFall);
+            ApplyAnimation(motionResult, playRate, isFreeFall);
         }
 
-        private void ApplyAnimation(float moveSpeed, float playRate, bool isRising, bool isGrounded, bool isFreeFall)
+        private void ApplyAnimation(MotionResult motionResult, float playRate, bool isFreeFall)
         {
-            bodyAnimator.SetFloat(SpeedHash, moveSpeed);
+            bodyAnimator.SetFloat(SpeedHash, motionResult.WalkSpeed);
             bodyAnimator.SetFloat(MotionSpeedHash, playRate);
-            bodyAnimator.SetBool(JumpHash, isRising);
-            bodyAnimator.SetBool(GroundedHash, isGrounded);
+            bodyAnimator.SetBool(JumpHash, motionResult.VerticalSpeed > 0f);
+            bodyAnimator.SetBool(GroundedHash, motionResult.TouchesGround);
             bodyAnimator.SetBool(FreeFallHash, isFreeFall);
         }
     }

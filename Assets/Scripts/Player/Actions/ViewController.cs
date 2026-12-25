@@ -19,8 +19,8 @@ namespace Player
         private void Awake()
         {
             cameraMotion = new CameraMotion(viewRig.CameraOrbit, sprintSettings);
-            var firstView = new FirstViewMode(viewRig);
-            var thirdView = new ThirdViewMode(viewRig);
+            var firstView = new FirstViewMode(viewRig, playerMover);
+            var thirdView = new ThirdViewMode(viewRig, playerMover);
             currentView = thirdView;
             nextViews = new Dictionary<ViewMode, ViewMode>
             {
@@ -41,7 +41,7 @@ namespace Player
             playerMover.MoveFinished += cameraMotion.UpdateCamera;
             playerMover.PoseShown += FollowEye;
             currentView.ApplyView();
-            currentView.TurnPlayer(playerMover);
+            currentView.TurnPlayer();
             cameraMotion.EnableCamera();
             Vector3 eyePosition = playerMover.ReadEye();
             FollowEye(eyePosition);
@@ -60,11 +60,10 @@ namespace Player
             // 캐릭터는 다음 이동에서 돌고, 화면은 그 전에 카메라 방향을 보여 줍니다.
             float lookYaw = currentView.LookYaw;
             playerMover.TurnToLook(lookYaw);
-            Vector3 eyePosition = playerMover.ReadEye();
             currentView = nextViews[currentView];
-            currentView.OpenView(lookYaw, eyePosition);
+            currentView.OpenView(lookYaw);
             currentView.ApplyView();
-            currentView.TurnPlayer(playerMover);
+            currentView.TurnPlayer();
             playerMover.ResetDisplay();
         }
 

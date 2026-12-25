@@ -35,7 +35,7 @@ namespace Player
         // 벽에 막혀 제자리면 멀어지지 않습니다.
         private float GetDistance(MotionResult motionResult)
         {
-            if (motionResult.ActualWalk == Vector3.zero)
+            if (motionResult.WalkVelocity == Vector3.zero)
             {
                 return NormalScale;
             }

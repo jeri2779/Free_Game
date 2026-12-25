@@ -13,12 +13,13 @@ namespace Player
         protected override int CameraPriority => BackPriority;
         protected override ShadowCastingMode BodyShadow => ShadowCastingMode.On;
 
-        public ThirdViewMode(ViewRig viewRig) : base(viewRig)
+        public ThirdViewMode(ViewRig viewRig, MoveSequencer playerMover) : base(viewRig, playerMover)
         {
         }
 
-        public override void OpenView(float lookYaw, Vector3 eyePosition)
+        public override void OpenView(float lookYaw)
         {
+            Vector3 eyePosition = playerMover.ReadEye();
             Vector3 viewForward = viewRig.CameraTransform.forward;
             Vector3 orbitStart = eyePosition - viewForward * BackDistance;
             Quaternion viewRotation = Quaternion.LookRotation(viewForward);
@@ -26,7 +27,7 @@ namespace Player
             viewRig.CameraOrbit.HorizontalAxis.Value = lookYaw;
         }
 
-        public override void TurnPlayer(MoveSequencer playerMover)
+        public override void TurnPlayer()
         {
             playerMover.FollowWalk();
         }
