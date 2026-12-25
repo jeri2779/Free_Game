@@ -50,7 +50,7 @@ namespace Player
             viewController.ApplyView();
             cameraMotion.EnableCamera();
             motionAnimator.EnableAnimation();
-            ResetDisplay();
+            ResetDisplay(transform.rotation);
             inputReader.ConnectInput(loopController.StartLoops, ChangeView);
             loopController.EnableLoop();
         }
@@ -78,20 +78,24 @@ namespace Player
             }
 
             float lookYaw = viewController.LookYaw;
-            motionController.FaceView(lookYaw);
+            motionController.StoreView(lookYaw);
             viewController.ChangeView(lookYaw);
-            ResetDisplay();
+
+            // 캐릭터는 다음 이동에서 돌고, 화면은 그 전에 카메라 방향을 보여 줍니다.
+            Quaternion lookRotation = Quaternion.Euler(0f, lookYaw, 0f);
+            ResetDisplay(lookRotation);
             loopController.StartLoops();
         }
 
-        private void ResetDisplay()
+        private void ResetDisplay(Quaternion bodyRotation)
         {
-            poseBlender.ResetPose(ReadPose(), !IsFirstView);
+            MovePose movePose = ReadPose(bodyRotation);
+            poseBlender.ResetPose(movePose, !IsFirstView);
         }
 
-        public MovePose ReadPose()
+        public MovePose ReadPose(Quaternion bodyRotation)
         {
-            return poseBlender.ReadPose(crouchController.ModelScale);
+            return poseBlender.ReadPose(crouchController.ModelScale, bodyRotation);
         }
 
         private MoveStep ReadStep()
@@ -157,7 +161,7 @@ namespace Player
 
         private void StorePose(double currentTime)
         {
-            MovePose movePose = ReadPose();
+            MovePose movePose = ReadPose(transform.rotation);
             poseBlender.StorePose(movePose, currentTime);
         }
 

@@ -9,6 +9,7 @@ namespace Player
         private readonly JumpFallCalc jumpCalc;
         private readonly GroundController groundController;
         private readonly TurnSettings turnSettings;
+        private float? viewYaw;
 
         public MotionResult CurrentMotion { get; private set; }
         public bool NeedsMovement { get; private set; }
@@ -35,8 +36,15 @@ namespace Player
             return jumpCalc.CanJump(moveStep, inputState.JumpTime, CurrentMotion.UsedJump);
         }
 
+        // 시점을 바꾼 순간의 카메라 방향을 다음 이동까지 기억합니다.
+        public void StoreView(float lookYaw)
+        {
+            viewYaw = lookYaw;
+        }
+
         public void UpdateMovement(InputState inputState, MoveState moveState, MoveStep moveStep)
         {
+            TurnToView();
             Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
             if (moveState.IsGroundMove)
             {
@@ -100,6 +108,15 @@ namespace Player
             return Vector3.ProjectOnPlane(playerBody.velocity, Vector3.up);
         }
 
+        private void TurnToView()
+        {
+            if (viewYaw.HasValue)
+            {
+                FaceView(viewYaw.Value);
+                viewYaw = null;
+            }
+        }
+
         private void UpdateTurn(InputState inputState, Vector3 wishDirection, float deltaTime)
         {
             if (inputState.IsFirstView)
@@ -123,7 +140,7 @@ namespace Player
             return Mathf.LerpAngle(currentYaw, targetYaw, blendRate);
         }
 
-        public void FaceView(float lookYaw)
+        private void FaceView(float lookYaw)
         {
             playerBody.transform.rotation = Quaternion.Euler(0f, lookYaw, 0f);
         }

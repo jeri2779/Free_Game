@@ -25,10 +25,10 @@ namespace Player
             bodyOffset = bodyTransform.localPosition;
         }
 
-        public MovePose ReadPose(Vector3 modelScale)
+        public MovePose ReadPose(Vector3 modelScale, Quaternion bodyRotation)
         {
             Vector3 bodyPosition = rootTransform.TransformPoint(bodyOffset);
-            return new MovePose(bodyPosition, rootTransform.rotation, modelScale, eyeTransform.position);
+            return new MovePose(bodyPosition, bodyRotation, modelScale, eyeTransform.position);
         }
 
         public void StorePose(MovePose nextPose, double tickTime)
