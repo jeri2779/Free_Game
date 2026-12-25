@@ -27,19 +27,30 @@ namespace Player
                 && moveStep.CurrentTime - pressTime.Value <= jumpSettings.JumpBufferTime;
         }
 
-        // 땅 이동 여부·점프 시작 여부·중력으로 다음 점프·떨어짐 속도를 계산한다
-        public float GetFallVelocity(float currentVelocity, bool isGroundMove, bool isJumpStarting, float deltaTime)
+        // 내려가는 중이면 바닥 붙임 속도, 올라가는 중이면 중력을 더한 속도를 계산한다
+        public float GetGroundFall(float currentVelocity, float deltaTime)
         {
-            if (isJumpStarting)
-            {
-                return jumpStartVelocity;
-            }
-
-            if (isGroundMove && currentVelocity < 0f)
+            if (currentVelocity < 0f)
             {
                 return gravitySettings.GroundStickSpeed;
             }
 
+            return AddGravity(currentVelocity, deltaTime);
+        }
+
+        // 점프를 시작하면 점프 시작 속도, 아니면 중력을 더한 속도를 계산한다
+        public float GetAirFall(float currentVelocity, bool startsJump, float deltaTime)
+        {
+            if (startsJump)
+            {
+                return jumpStartVelocity;
+            }
+
+            return AddGravity(currentVelocity, deltaTime);
+        }
+
+        private float AddGravity(float currentVelocity, float deltaTime)
+        {
             return currentVelocity + gravitySettings.GravityAcceleration * deltaTime;
         }
     }

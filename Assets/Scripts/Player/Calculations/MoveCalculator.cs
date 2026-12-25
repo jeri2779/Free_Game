@@ -54,16 +54,16 @@ namespace Player
             return groundForward * moveInput.y + groundRight * moveInput.x;
         }
 
-        // 땅 이동이면 마찰 뒤 목표 속도까지 땅 가속, 공중 이동이면 공중 가속 뒤 속도 상한으로 걷기 속도를 계산한다
-        public Vector3 GetWalkVelocity(MotionResult previousMotion, Vector3 wishDirection,
-            bool isGroundMove, float targetSpeed, float deltaTime)
+        // 마찰로 줄인 뒤 목표 속도까지 땅 가속한 걷기 속도를 계산한다
+        public Vector3 GetGroundWalk(MotionResult previousMotion, Vector3 wishDirection, float targetSpeed, float deltaTime)
         {
-            if (isGroundMove)
-            {
-                Vector3 frictionVelocity = ReduceByFriction(previousMotion.ActualWalk, previousMotion.WalkSpeed, deltaTime);
-                return AccelerateVelocity(frictionVelocity, wishDirection, targetSpeed, groundSettings.GroundAcceleration, deltaTime);
-            }
+            Vector3 frictionVelocity = ReduceByFriction(previousMotion.ActualWalk, previousMotion.WalkSpeed, deltaTime);
+            return AccelerateVelocity(frictionVelocity, wishDirection, targetSpeed, groundSettings.GroundAcceleration, deltaTime);
+        }
 
+        // 공중 가속 뒤 속도 상한을 넘지 않는 걷기 속도를 계산한다
+        public Vector3 GetAirWalk(MotionResult previousMotion, Vector3 wishDirection, float deltaTime)
+        {
             Vector3 airVelocity = AccelerateVelocity(previousMotion.ActualWalk, wishDirection, airSettings.AirPushLimit, airSettings.AirAcceleration, deltaTime);
             return Vector3.ClampMagnitude(airVelocity, airSettings.AirSpeedLimit);
         }

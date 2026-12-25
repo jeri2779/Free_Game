@@ -8,19 +8,17 @@ namespace Player
         public Vector3 ActualWalk { get; }
         public float WalkSpeed { get; }
         public float VerticalSpeed { get; }
-        public bool IsGroundMove { get; }
         public bool IsSprinting { get; }
         public double? UsedJump { get; }
         public bool IsWalking => ActualWalk != Vector3.zero;
 
-        public MotionResult(Vector3 actualWalk, float verticalSpeed, bool isSprinting, double? usedJump, bool isGroundMove)
+        public MotionResult(Vector3 actualWalk, float verticalSpeed, bool isSprinting, double? usedJump)
         {
             ActualWalk = actualWalk;
             WalkSpeed = actualWalk.magnitude;
             VerticalSpeed = verticalSpeed;
             IsSprinting = isSprinting;
             UsedJump = usedJump;
-            IsGroundMove = isGroundMove;
         }
     }
 }

@@ -7,14 +7,16 @@ namespace Player
         private readonly CharacterController playerBody;
         private readonly MoveCalculator moveCalc;
         private readonly JumpFallCalc jumpCalc;
+        private readonly GroundController groundController;
         private readonly TurnSettings turnSettings;
 
         public MotionResult CurrentMotion { get; private set; }
         public bool NeedsMovement { get; private set; }
 
-        public MotionController(CharacterController playerBody, MotionSettings settings)
+        public MotionController(CharacterController playerBody, GroundController groundController, MotionSettings settings)
         {
             this.playerBody = playerBody;
+            this.groundController = groundController;
             moveCalc = new MoveCalculator(settings);
             jumpCalc = new JumpFallCalc(settings.JumpSettings, settings.GravitySettings);
             turnSettings = settings.TurnSettings;
@@ -24,7 +26,7 @@ namespace Player
         {
             // 공중에서 다시 켜더라도 점프와 낙하는 이어갑니다.
             CurrentMotion = new MotionResult(Vector3.zero, CurrentMotion.VerticalSpeed,
-                isSprinting: false, usedJump: CurrentMotion.UsedJump, isGroundMove: false);
+                isSprinting: false, usedJump: CurrentMotion.UsedJump);
             NeedsMovement = false;
         }
 
@@ -35,21 +37,38 @@ namespace Player
 
         public void UpdateMovement(InputState inputState, MoveState moveState, MoveStep moveStep)
         {
-            double? usedJump = GetUsedJump(moveState.StartsJump, inputState.JumpTime);
             Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
-            float targetSpeed = moveCalc.GetTargetSpeed(moveState.IsSprinting, moveState.IsCrouched,
-                CurrentMotion.WalkSpeed, moveStep.DeltaTime);
-            Vector3 walkVelocity = moveCalc.GetWalkVelocity(CurrentMotion, wishDirection,
-                moveState.IsGroundMove, targetSpeed, moveStep.DeltaTime);
-            float verticalSpeed = jumpCalc.GetFallVelocity(CurrentMotion.VerticalSpeed,
-                moveState.IsGroundMove, moveState.StartsJump, moveStep.DeltaTime);
+            if (moveState.IsGroundMove)
+            {
+                MoveGround(inputState, moveState, wishDirection, moveStep.DeltaTime);
+                return;
+            }
 
-            Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, moveStep.DeltaTime);
-            ApplyMovement(moveDelta, wishDirection, inputState, moveStep.DeltaTime);
-            Vector3 actualWalk = ReadWalk();
-            CurrentMotion = new MotionResult(actualWalk, verticalSpeed,
-                moveState.IsSprinting, usedJump, moveState.IsGroundMove);
-            NeedsMovement = inputState.MoveInput != Vector2.zero || walkVelocity != Vector3.zero || !moveState.IsGroundMove;
+            MoveAir(inputState, moveState, wishDirection, moveStep.DeltaTime);
+        }
+
+        private void MoveGround(InputState inputState, MoveState moveState, Vector3 wishDirection, float deltaTime)
+        {
+            float targetSpeed = moveCalc.GetTargetSpeed(moveState.IsSprinting, moveState.IsCrouched,
+                CurrentMotion.WalkSpeed, deltaTime);
+            Vector3 walkVelocity = moveCalc.GetGroundWalk(CurrentMotion, wishDirection, targetSpeed, deltaTime);
+            float verticalSpeed = jumpCalc.GetGroundFall(CurrentMotion.VerticalSpeed, deltaTime);
+            Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, deltaTime);
+            ApplyMovement(moveDelta, wishDirection, inputState, deltaTime);
+            StoreMotion(verticalSpeed, moveState.IsSprinting, CurrentMotion.UsedJump);
+            NeedsMovement = inputState.MoveInput != Vector2.zero || walkVelocity != Vector3.zero;
+            groundController.AdjustGround();
+        }
+
+        private void MoveAir(InputState inputState, MoveState moveState, Vector3 wishDirection, float deltaTime)
+        {
+            double? usedJump = GetUsedJump(moveState.StartsJump, inputState.JumpTime);
+            Vector3 walkVelocity = moveCalc.GetAirWalk(CurrentMotion, wishDirection, deltaTime);
+            float verticalSpeed = jumpCalc.GetAirFall(CurrentMotion.VerticalSpeed, moveState.StartsJump, deltaTime);
+            Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, deltaTime);
+            ApplyMovement(moveDelta, wishDirection, inputState, deltaTime);
+            StoreMotion(verticalSpeed, moveState.IsSprinting, usedJump);
+            NeedsMovement = true;
         }
 
         // 점프를 시작하면 이번 입력 시각을, 아니면 전에 쓴 시각을 이어서 기억합니다.
@@ -67,6 +86,12 @@ namespace Player
         {
             playerBody.Move(moveDelta);
             UpdateTurn(inputState, wishDirection, deltaTime);
+        }
+
+        private void StoreMotion(float verticalSpeed, bool isSprinting, double? usedJump)
+        {
+            Vector3 actualWalk = ReadWalk();
+            CurrentMotion = new MotionResult(actualWalk, verticalSpeed, isSprinting, usedJump);
         }
 
         // 지면 보정이 속도를 덮어쓰기 전에 수평 이동만 읽습니다.

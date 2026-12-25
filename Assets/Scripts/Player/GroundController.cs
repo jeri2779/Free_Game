@@ -22,9 +22,9 @@ namespace Player
             slopeLimit = playerBody.slopeLimit;
         }
 
-        public void AdjustGround(bool isGroundMove)
+        public void AdjustGround()
         {
-            if (!isGroundMove || playerBody.isGrounded)
+            if (playerBody.isGrounded)
             {
                 return;
             }

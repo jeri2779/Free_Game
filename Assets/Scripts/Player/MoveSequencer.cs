@@ -17,7 +17,6 @@ namespace Player
         private LoopController loopController;
         private CrouchController crouchController;
         private MotionController motionController;
-        private GroundController groundController;
         private ViewController viewController;
         private CameraMotion cameraMotion;
         private MotionAnimator motionAnimator;
@@ -31,8 +30,8 @@ namespace Player
             playerBody = GetComponent<CharacterController>();
             var sizeCalc = new SizeCalc(playerBody, viewRig.BodyTransform.localScale, motionSettings.CrouchSettings);
             crouchController = new CrouchController(playerBody, sizeCalc, solidSettings.SolidLayers);
-            groundController = new GroundController(playerBody, sizeCalc, solidSettings.SolidLayers);
-            motionController = new MotionController(playerBody, motionSettings);
+            var groundController = new GroundController(playerBody, sizeCalc, solidSettings.SolidLayers);
+            motionController = new MotionController(playerBody, groundController, motionSettings);
 
             viewController = new ViewController(viewRig);
             cameraMotion = new CameraMotion(viewRig.CameraOrbit, viewRig.EyeTransform, motionSettings.SprintSettings);
@@ -124,7 +123,7 @@ namespace Player
         private void RunMovement(MoveStep moveStep)
         {
             UpdatePlayer(moveStep);
-            ApplyMotion(motionController.CurrentMotion, moveStep);
+            UpdateDisplay(motionController.CurrentMotion, moveStep);
         }
 
         private void UpdatePlayer(MoveStep moveStep)
@@ -145,12 +144,6 @@ namespace Player
             bool isGroundMove = moveStep.WasGrounded && !startsJump;
             MoveMode moveMode = StateCalc.GetMode(inputState, wantsCrouch, crouchController.WaitingStand, isGroundMove);
             return new MoveState(moveMode, startsJump, isGroundMove);
-        }
-
-        private void ApplyMotion(MotionResult motionResult, MoveStep moveStep)
-        {
-            groundController.AdjustGround(motionResult.IsGroundMove);
-            UpdateDisplay(motionResult, moveStep);
         }
 
         private void UpdateDisplay(MotionResult motionResult, MoveStep moveStep)
