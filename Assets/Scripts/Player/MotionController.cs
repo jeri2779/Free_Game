@@ -24,13 +24,14 @@ namespace Player
         {
             // 공중에서 다시 켜더라도 점프와 낙하는 이어갑니다.
             CurrentMotion = new MotionResult(Vector3.zero, CurrentMotion.VerticalSpeed,
-                isSprinting: false, startedJump: false, isGroundMove: false);
+                isSprinting: false, usedJump: CurrentMotion.UsedJump, isGroundMove: false);
             NeedsMovement = false;
         }
 
         public void UpdateMovement(InputState inputState, bool isCrouched, MoveStep moveStep)
         {
-            bool startsJump = jumpCalc.CanJump(moveStep, inputState.JumpTime);
+            bool startsJump = jumpCalc.CanJump(moveStep, inputState.JumpTime, CurrentMotion.UsedJump);
+            double? usedJump = GetUsedJump(startsJump, inputState.JumpTime);
             bool isGroundMove = moveStep.WasGrounded && !startsJump;
             bool isSprinting = inputState.IsSprintHeld && inputState.MoveInput.y > 0f && !isCrouched;
             Vector3 wishDirection = MoveCalculator.GetDirection(inputState.MoveInput, inputState.LookYaw);
@@ -43,8 +44,20 @@ namespace Player
 
             Vector3 moveDelta = MoveCalculator.GetDistance(walkVelocity, verticalSpeed, moveStep.DeltaTime);
             ApplyMovement(moveDelta, wishDirection, inputState, moveStep.DeltaTime);
-            CurrentMotion = new MotionResult(ReadWalk(), verticalSpeed, isSprinting, startsJump, isGroundMove);
+            Vector3 actualWalk = ReadWalk();
+            CurrentMotion = new MotionResult(actualWalk, verticalSpeed, isSprinting, usedJump, isGroundMove);
             NeedsMovement = inputState.MoveInput != Vector2.zero || walkVelocity != Vector3.zero || !isGroundMove;
+        }
+
+        // 점프를 시작하면 이번 입력 시각을, 아니면 전에 쓴 시각을 이어서 기억합니다.
+        private double? GetUsedJump(bool startsJump, double? pressTime)
+        {
+            if (startsJump)
+            {
+                return pressTime;
+            }
+
+            return CurrentMotion.UsedJump;
         }
 
         private void ApplyMovement(Vector3 moveDelta, Vector3 wishDirection, InputState inputState, float deltaTime)

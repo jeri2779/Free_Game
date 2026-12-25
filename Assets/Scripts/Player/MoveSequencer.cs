@@ -140,14 +140,8 @@ namespace Player
 
         private void ApplyMotion(MotionResult motionResult, MoveStep moveStep)
         {
-            FinishMovement(motionResult);
-            UpdateDisplay(motionResult, moveStep);
-        }
-
-        private void FinishMovement(MotionResult motionResult)
-        {
-            inputReader.ConsumeJump(motionResult.StartedJump);
             groundController.AdjustGround(motionResult.IsGroundMove);
+            UpdateDisplay(motionResult, moveStep);
         }
 
         private void UpdateDisplay(MotionResult motionResult, MoveStep moveStep)

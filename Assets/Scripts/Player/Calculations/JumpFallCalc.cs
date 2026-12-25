@@ -20,9 +20,10 @@ namespace Player
             jumpStartVelocity = Mathf.Sqrt(JumpFormulaFactor * -gravitySettings.GravityAcceleration * jumpSettings.JumpHeight);
         }
 
-        public bool CanJump(MoveStep moveStep, double? pressTime)
+        // 이미 쓴 점프 입력이 아니고 점프 버퍼 시간 안이면 점프할 수 있다
+        public bool CanJump(MoveStep moveStep, double? pressTime, double? usedJump)
         {
-            return moveStep.WasGrounded && pressTime.HasValue
+            return moveStep.WasGrounded && pressTime.HasValue && pressTime != usedJump
                 && moveStep.CurrentTime - pressTime.Value <= jumpSettings.JumpBufferTime;
         }
 

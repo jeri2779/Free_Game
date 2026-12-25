@@ -80,14 +80,6 @@ namespace Player
             }
         }
 
-        internal void ConsumeJump(bool startedJump)
-        {
-            if (startedJump)
-            {
-                CurrentInput = CurrentInput.WithJump(null);
-            }
-        }
-
         internal void StoreMove(Vector2 moveValue) => ApplyInput(CurrentInput.WithMove(moveValue));
         internal void StoreSprint(bool isHeld) => ApplyInput(CurrentInput.WithSprint(isHeld));
         internal void StoreCrouch(bool isHeld) => ApplyInput(CurrentInput.WithCrouch(isHeld));
